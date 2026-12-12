@@ -229,19 +229,23 @@ public partial class MainWindow : Window
         Markers.SelectedIndex = Math.Min(selection, visibleCues.Length - 1);
     }
 
-    private string CueLabel(Cue cue)
+    private string CueLabel(Cue cue) => RecognitionLabel(EditingBoss, cue);
+
+    private string RecognitionLabel(BossId boss, Cue cue)
     {
-        if (TryPhaseCue(cue, out int phase, out bool fade))
+        if (TryPhaseCue(boss, cue, out int phase, out bool fade))
         {
-            string name = PhaseLabel(EditingBoss, (MusicPhase)phase);
+            string name = PhaseLabel(boss, (MusicPhase)phase);
             return fade ? F("PhaseFadeLabel", name) : name;
         }
-        return T(cue == Cue.FinalImpact && EditingBoss == BossId.Toriel ? "TorielFaceLabel" : "Cue" + cue);
+        return cue == Cue.FinalImpact && boss == BossId.Toriel
+            ? T("TorielFaceLabel")
+            : UiText.RecognitionCue(cue, settings.English);
     }
 
     private string CueHelp(Cue cue)
     {
-        if (TryPhaseCue(cue, out int phase, out bool fade))
+        if (TryPhaseCue(EditingBoss, cue, out int phase, out bool fade))
             return T(fade ? "CustomFadeHint" : phase == 0 ? "CustomFirstHint" : "CustomLaterHint");
         if (settings.CustomBosses.ContainsKey(EditingBoss))
         {

@@ -143,6 +143,57 @@ internal static class UiText
         ["Cancel"] = ("Отмена", "Cancel"),
         ["RegionSize"] = ("Выдели фрагмент от 8 × 4 пикселей и до 20% кадра.", "Select an area at least 8 × 4 pixels and at most 20% of the frame."),
         ["RegionContrast"] = ("Участок почти однотонный. Захвати несколько букв или границу заметной детали.", "This area is nearly uniform. Include a few letters or a distinctive edge."),
+        ["CueIntroText"] = ("Текст вступления", "Opening text"),
+        ["CueFirstTurn"] = ("Первый ход", "First turn"),
+        ["CueRefusal"] = ("Отказ от пощады", "Mercy declined"),
+        ["CueDialogueClosed"] = ("Диалог закрыт", "Dialogue closed"),
+        ["CueArenaHud"] = ("Интерфейс арены", "Arena HUD"),
+        ["CueCombatId"] = ("Признак босса в бою", "Boss in combat"),
+        ["CueCardArt"] = ("Изображение на карточке", "Card artwork"),
+        ["CueEramBlackout"] = ("Затемнение Ерама", "Eram blackout"),
+        ["CueSpamtonBlackout"] = ("Затемнение Спамтона", "Spamton blackout"),
+        ["CueBattleBright"] = ("Вспышка", "Battle flash"),
+        ["CueBattleDim"] = ("Затемнение арены", "Arena dimming"),
+        ["CueWeirdAura"] = ("Свечение", "Weird Route glow"),
+        ["CueArenaProof"] = ("Подтверждение арены", "Arena confirmation"),
+        ["CueWeirdBlackout"] = ("Затемнение Weird Route", "Weird Route blackout"),
+        ["CuePinkCurtain"] = ("Шторки Розовой", "Pink curtains"),
+        ["CueCardScreen"] = ("Карточка боя", "Fight card"),
+        ["CueTitanImpactWing"] = ("Крыло Титана при ударе", "Titan wing on impact"),
+        ["CueCustomBattleFade"] = ("Затухание в бою", "Battle fade"),
+        ["CueUndertaleHud"] = ("Интерфейс Undertale", "Undertale HUD"),
+        ["CuePapyrusBones"] = ("Синие кости Папируса", "Papyrus blue bones"),
+        ["CuePlayerControls"] = ("Кнопки игрока", "Player controls"),
+        ["CueTorielFace"] = ("Выражение лица Ториэль", "Toriel expression"),
+        ["CueLobby"] = ("Главное меню", "Lobby"),
+        ["CueParty"] = ("Группа", "Party"),
+        ["CueShop"] = ("Магазин", "Shop"),
+        ["CueShopControls"] = ("Кнопки магазина", "Shop controls"),
+        ["CueFightOptions"] = ("Параметры боя", "Fight options"),
+        ["CueFightList"] = ("Список боёв", "Fight list"),
+        ["CueCardTitle"] = ("Заголовок карточки", "Card title"),
+        ["CueSelectedTitle"] = ("Название выбранного боя", "Selected fight title"),
+        ["CueLeavePrompt"] = ("Подтверждение выхода", "Exit confirmation"),
+        ["CueExitMosaic"] = ("Квадраты при выходе", "Exit mosaic"),
+        ["CueExitBlackout"] = ("Затемнение при выходе", "Exit blackout"),
+        ["CuePinkFirstScene"] = ("Первая сцена Розовой", "Pink first scene"),
+        ["CuePinkSecondScene"] = ("Вторая сцена Розовой", "Pink second scene"),
+        ["CuePinkResetAttack"] = ("Сброс счётчика шторок", "Curtain counter reset"),
+        ["CueFightSetup"] = ("Подготовка к бою", "Fight setup"),
+        ["CueWeirdKnightMosaic"] = ("Переход рыцаря Weird Route", "Weird Knight transition"),
+        ["CueFightEntryMosaic"] = ("Квадраты при входе в бой", "Fight entry mosaic"),
+        ["CueFightMusicPanel"] = ("Панель музыки боя", "Fight music panel"),
+        ["CueBossRushCard"] = ("Карточка Boss Rush", "Boss Rush card"),
+        ["CueKnightRushCard"] = ("Карточка Knight Rush", "Knight Rush card"),
+        ["CueBossRushResult"] = ("Итог Boss Rush", "Boss Rush results"),
+        ["CueKnightRushResult"] = ("Итог Knight Rush", "Knight Rush results"),
+        ["CueRushArrival"] = ("Следующий босс Rush", "Next Rush boss"),
+        ["CueCommonDefeat"] = ("Общий экран поражения", "Shared defeat screen"),
+        ["CueAsrielFlashIntro"] = ("Начало вспышки Азриэля", "Asriel flash onset"),
+        ["CueAsrielFlashReturn"] = ("Возврат после вспышки", "Return after flash"),
+        ["CueAsrielFlashFull"] = ("Полная вспышка Азриэля", "Asriel full flash"),
+        ["CueAsrielFlashClear"] = ("Конец вспышки Азриэля", "Asriel flash cleared"),
+        ["CueModifierEditor"] = ("Редактор модификаторов", "Modifier editor"),
         ["CueBoss"] = ("Выбор босса", "Boss selection"),
         ["HintBoss"] = ("Название на выбранной карточке.", "The name on the selected fight card."),
         ["CueIntro"] = ("Прелюдия", "Prelude"),
@@ -184,6 +235,13 @@ internal static class UiText
     };
 
     public static IEnumerable<string> Keys => Strings.Keys;
+
+    public static string RecognitionCue(Cue cue, bool english)
+    {
+        if (!Strings.TryGetValue("Cue" + cue, out var text))
+            return cue.ToString();
+        return english ? text.English : text.Russian;
+    }
 
     public static string Get(string key, bool english)
     {

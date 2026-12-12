@@ -46,7 +46,7 @@ public partial class MainWindow
         void Refresh()
         {
             if (diagnosticView == null) return;
-            string cue = lastMatch is { } m ? $"{settings.BossName(m.Boss)} · {CueLabel(m.Cue)} · {m.At:hh\\:mm\\:ss}" : "—";
+            string cue = lastMatch is { } m ? $"{settings.BossName(m.Boss)} · {RecognitionLabel(m.Boss, m.Cue)} · {m.At:hh\\:mm\\:ss}" : "—";
             string resolution = running && Performance.Text.Length > 0 ? $"{bounds.Width} × {bounds.Height}  ·  {Performance.Text}" : "—";
             diagnosticView.Text = string.Join("\n", RunState.Text, resolution,
                 (battle.Boss is { } boss ? settings.BossName(boss) + " · " + PhaseLabel(boss, statePhase ?? MusicPhase.One) : "—"),

@@ -160,9 +160,9 @@ public partial class MainWindow
         dialog.ShowDialog();
     }
 
-    private bool TryPhaseCue(Cue cue, out int phase, out bool fade)
+    private bool TryPhaseCue(BossId boss, Cue cue, out int phase, out bool fade)
     {
-        if (CustomCue.IsPhase(cue) && settings.CustomBosses.TryGetValue(EditingBoss, out var profile))
+        if (CustomCue.IsPhase(cue) && settings.CustomBosses.TryGetValue(boss, out var profile))
         {
             for (int i = 0; i < profile.Phases.Count; i++)
             {
