@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
@@ -78,7 +77,7 @@ public partial class MainWindow
         };
         tray = new Forms.NotifyIcon
         {
-            Text = "DeltaruneMusic 1.0",
+            Text = App.ProductTitle,
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!) ?? System.Drawing.SystemIcons.Application,
             ContextMenuStrip = menu
         };
@@ -105,12 +104,6 @@ public partial class MainWindow
     private static readonly HttpClient Client = new(new HttpClientHandler { AllowAutoRedirect = false })
         { Timeout = TimeSpan.FromSeconds(8), MaxResponseContentBufferSize = 512 * 1024 };
 
-    internal static bool Newer(string tag)
-    {
-        if (!Version.TryParse(tag.TrimStart('v','V'), out var value)) return false;
-        return value > typeof(App).Assembly.GetName().Version!;
-    }
-
     private async Task CheckLatest(string repo, bool manual)
     {
         if (!ValidRepo(repo)) return;
@@ -119,22 +112,20 @@ public partial class MainWindow
         {
             using var request = new HttpRequestMessage(HttpMethod.Get,
                 $"https://api.github.com/repos/{repo}/releases/latest");
-            request.Headers.UserAgent.ParseAdd("DeltaruneMusic/1.0");
+            request.Headers.UserAgent.ParseAdd("DeltaruneMusic/" + App.VersionText);
             using var response = await Client.SendAsync(request);
             if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
-                if (manual) MessageBox.Show(L("Публичных релизов пока нет или репозиторий закрыт.", "No public releases yet or the repository is private."), "DeltaruneMusic");
+                if (manual && IsLoaded) MessageBox.Show(L("Публичных релизов пока нет или репозиторий закрыт.", "No public releases yet or the repository is private."), "DeltaruneMusic");
                 return;
             }
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStreamAsync());
-            string tag = json.RootElement.GetProperty("tag_name").GetString() ?? "";
-            if (!manual && (!settings.CheckReleases || repo != settings.ReleaseRepository)) return;
-            if (Newer(tag))
+            if (!IsLoaded || repo != settings.ReleaseRepository || (!manual && !settings.CheckReleases)) return;
+            var release = ReleaseInfo.Parse(json.RootElement);
+            if (release.Version > App.CurrentVersion)
             {
-                if (MessageBox.Show(L("Доступна версия ", "New version ") + tag +
-                    L(". Открыть GitHub?", ". Open GitHub?"), "DeltaruneMusic", MessageBoxButton.YesNo) == MessageBoxResult.Yes)
-                    Process.Start(new ProcessStartInfo($"https://github.com/{repo}/releases/latest") { UseShellExecute = true });
+                ShowUpdate(repo, release, manual);
                 return;
             }
             status = L("Новых версий нет.", "No updates available.");
@@ -144,6 +135,6 @@ public partial class MainWindow
         {
             status = L("Проверь адрес, подключение и наличие публичного релиза.", "Check the repository, connection and public release.");
         }
-        if (manual) MessageBox.Show(status, "DeltaruneMusic");
+        if (manual && IsLoaded) MessageBox.Show(status, "DeltaruneMusic");
     }
 }

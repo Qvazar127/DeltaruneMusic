@@ -16,21 +16,49 @@ internal sealed unsafe class GraphicsCapture : IDisposable
     private static readonly Guid CursorControl = new("2C39AE40-7D2E-5044-804E-8B6799D4CF9E");
 
     private IntPtr device, context, winrtDevice, pool, session, frame, texture;
+    private IntPtr target;
+    private long retryAt, firstFrameDeadline;
+    private PixelBox mappedClient;
+    public uint Discarded { get; private set; }
     private Size poolSize;
-    private PixelBox frameBounds, lastClient;
-    private bool initialized;
+    private PixelBox frameBounds;
+    private bool initialized, triedBorder;
     private GpuPatchReader? reader;
 
-    public bool HasFrame => texture != IntPtr.Zero;
-    public bool Supported { get; private set; } = true;
+    public bool BorderRequested { get; private set; }
     public bool Running => session != IntPtr.Zero;
 
-    public void Open(IntPtr window)
+    public FrameStatus Poll(IntPtr window, PixelBox client)
     {
-        CloseWindow();
-        if (!Supported)
-            return;
+        Discarded = 0;
+        if (target != window)
+        {
+            CloseWindow();
+            target = window;
+            retryAt = 0;
+        }
+        if (!Running)
+        {
+            if (Environment.TickCount64 < retryAt) return FrameStatus.Unavailable;
+            retryAt = Environment.TickCount64 + 1500;
+            Open(window);
+            if (Running)
+            {
+                retryAt = 0;
+                firstFrameDeadline = Environment.TickCount64 + 2500;
+            }
+        }
+        // A system prompt may complete after the first frame. Apply the grant in place.
+        if (Running && !triedBorder && CaptureBorder.State == CaptureBorder.Permission.Allowed)
+        {
+            triedBorder = true;
+            BorderRequested = CaptureBorder.Apply(session);
+        }
+        return Update(window, client);
+    }
 
+    private void Open(IntPtr window)
+    {
         IntPtr interop = IntPtr.Zero, item = IntPtr.Zero, factory = IntPtr.Zero;
         try
         {
@@ -55,6 +83,8 @@ internal sealed unsafe class GraphicsCapture : IDisposable
             Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr*, int>)Slot(pool, 10))(
                 pool, item, &captureSession));
             session = captureSession;
+            triedBorder = CaptureBorder.State == CaptureBorder.Permission.Allowed;
+            BorderRequested = triedBorder && CaptureBorder.Apply(session);
             Guid cursor = CursorControl;
             if (Marshal.QueryInterface(session, ref cursor, out var control) >= 0)
             {
@@ -64,9 +94,8 @@ internal sealed unsafe class GraphicsCapture : IDisposable
 
             Check(((delegate* unmanaged[Stdcall]<IntPtr, int>)Slot(session, 6))(session));
         }
-        catch (Exception ex) when (ex is COMException or EntryPointNotFoundException or DllNotFoundException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is COMException or InvalidCastException or EntryPointNotFoundException or DllNotFoundException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            Supported = false;
             CloseWindow();
         }
         finally
@@ -77,7 +106,7 @@ internal sealed unsafe class GraphicsCapture : IDisposable
         }
     }
 
-    public FrameStatus Update(IntPtr window, PixelBox client)
+    private FrameStatus Update(IntPtr window, PixelBox client)
     {
         if (!Running)
             return FrameStatus.Unavailable;
@@ -92,46 +121,51 @@ internal sealed unsafe class GraphicsCapture : IDisposable
                 Check(nextFrame(pool, &next));
                 if (next == IntPtr.Zero)
                     break;
+                if (latest != IntPtr.Zero) Discarded++;
                 Close(ref latest);
                 latest = next;
             }
 
-            bool newFrame = latest != IntPtr.Zero;
-            if (newFrame)
+            if (latest == IntPtr.Zero)
             {
-                Release(ref texture);
-                Close(ref frame);
-                Size size = default;
-                Check(((delegate* unmanaged[Stdcall]<IntPtr, Size*, int>)Slot(latest, 8))(latest, &size));
-                if (size != poolSize && size.Width > 0 && size.Height > 0)
+                if (firstFrameDeadline == 0) return FrameStatus.Unchanged;
+                if (Environment.TickCount64 > firstFrameDeadline)
                 {
-                    Close(ref latest);
-                    Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int, int, Size, int>)Slot(pool, 6))(
-                        pool, winrtDevice, Bgra8, 2, size));
-                    poolSize = size;
-                    return FrameStatus.Unavailable;
+                    CloseWindow();
+                    retryAt = Environment.TickCount64 + 1000;
                 }
-
-                Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Slot(latest, 6))(latest, &surface));
-                Guid iid = SurfaceAccess;
-                Check(Marshal.QueryInterface(surface, ref iid, out access));
-                Guid textureId = TextureInterface;
-                IntPtr nextTexture = IntPtr.Zero;
-                Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Slot(access, 3))(
-                    access, &textureId, &nextTexture));
-                texture = nextTexture;
-                frame = latest;
-                latest = IntPtr.Zero;
+                return FrameStatus.Unavailable;
+            }
+            ReleaseFrame();
+            Size size = default;
+            Check(((delegate* unmanaged[Stdcall]<IntPtr, Size*, int>)Slot(latest, 8))(latest, &size));
+            if (size != poolSize && size.Width > 0 && size.Height > 0)
+            {
+                Close(ref latest);
+                Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, int, int, Size, int>)Slot(pool, 6))(
+                    pool, winrtDevice, Bgra8, 2, size));
+                poolSize = size;
+                mappedClient = default;
+                return FrameStatus.Unchanged;
             }
 
-            if (!HasFrame)
-                return FrameStatus.Unavailable;
-            if (!newFrame && client == lastClient)
-                return FrameStatus.Unchanged;
+            Check(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr*, int>)Slot(latest, 6))(latest, &surface));
+            Guid iid = SurfaceAccess;
+            Check(Marshal.QueryInterface(surface, ref iid, out access));
+            Guid textureId = TextureInterface;
+            IntPtr nextTexture = IntPtr.Zero;
+            Check(((delegate* unmanaged[Stdcall]<IntPtr, Guid*, IntPtr*, int>)Slot(access, 3))(
+                access, &textureId, &nextTexture));
+            texture = nextTexture;
+            frame = latest;
+            latest = IntPtr.Zero;
+
+            firstFrameDeadline = 0;
+            if (mappedClient == client) return FrameStatus.Ready;
+            mappedClient = client;
 
             // The capture includes the title bar. Translate desktop coordinates from the
             // client rectangle into that frame before copying a region from the GPU.
-            lastClient = client;
             frameBounds = new PixelBox(client.X, client.Y, poolSize.Width, poolSize.Height);
             if ((poolSize.Width != client.Width || poolSize.Height != client.Height) &&
                 DwmGetWindowAttribute(window, 9, out Native.Rect rect, Marshal.SizeOf<Native.Rect>()) >= 0)
@@ -139,9 +173,10 @@ internal sealed unsafe class GraphicsCapture : IDisposable
 
             return FrameStatus.Ready;
         }
-        catch (COMException)
+        catch (Exception ex) when (ex is COMException or InvalidCastException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)
         {
-            CloseWindow();
+            Dispose();
+            retryAt = Environment.TickCount64 + 1000;
             return FrameStatus.Unavailable;
         }
         finally
@@ -154,13 +189,18 @@ internal sealed unsafe class GraphicsCapture : IDisposable
 
     public byte[]? ReadGray(PixelBox box) => reader?.Read(texture, frameBounds, box);
 
+    public byte[]? ReadColor(PixelBox bounds) => reader?.Read(texture, frameBounds, bounds, color: true);
+
     private void Initialize()
     {
         if (winrtDevice != IntPtr.Zero)
             return;
 
-        Check(RoInitialize(0));
-        initialized = true;
+        if (!initialized)
+        {
+            Check(RoInitialize(1)); // RO_INIT_MULTITHREADED on the capture worker.
+            initialized = true;
+        }
         Check(D3D11CreateDevice(IntPtr.Zero, 1, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out device, IntPtr.Zero, out context));
         Guid iid = DxgiDevice;
         Check(Marshal.QueryInterface(device, ref iid, out var dxgi));
@@ -169,7 +209,7 @@ internal sealed unsafe class GraphicsCapture : IDisposable
         reader = new GpuPatchReader(device, context);
     }
 
-    private static IntPtr Factory(string runtimeClass, Guid iid)
+    internal static IntPtr Factory(string runtimeClass, Guid iid)
     {
         Check(WindowsCreateString(runtimeClass, runtimeClass.Length, out var name));
         try
@@ -180,10 +220,16 @@ internal sealed unsafe class GraphicsCapture : IDisposable
         finally { WindowsDeleteString(name); }
     }
 
-    public void CloseWindow()
+    public void ReleaseFrame()
     {
         Release(ref texture);
         Close(ref frame);
+    }
+
+    public void CloseWindow()
+    {
+        mappedClient = default;
+        ReleaseFrame();
         Close(ref session);
         Close(ref pool);
         reader?.Dispose();
@@ -229,6 +275,3 @@ internal sealed unsafe class GraphicsCapture : IDisposable
     [DllImport("dwmapi.dll")]
     private static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out Native.Rect rect, int size);
 }
-
-
-

@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -7,17 +8,34 @@ namespace DeltaruneMusic;
 
 public partial class MainWindow
 {
+    private Window? toolsWindow;
+    private ToolsExclusion? toolsExclusion;
+    private DiagnosticCounters? counters;
+
     private void ShowTools(object sender, RoutedEventArgs e)
     {
+        if (toolsWindow != null)
+        {
+            if (toolsWindow.WindowState == WindowState.Minimized) toolsWindow.WindowState = WindowState.Normal;
+            toolsWindow.Activate();
+            return;
+        }
         var panel = new StackPanel { Margin = new Thickness(22, 12, 22, 22) };
         var dialog = new Window
         {
-            Owner = this, Title = "DeltaruneMusic 1.0 · " + ToolsButton.Content,
+            Owner = this, Title = App.ProductTitle + " · " + ToolsButton.Content,
             Background = Background, Foreground = Foreground, FontSize = 14,
-            Width = 510, Height = Math.Min(680, SystemParameters.WorkArea.Height),
-            MinWidth = 400, WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Topmost = settings.PinDiagnostics, Width = 500, Height = Math.Min(680, SystemParameters.WorkArea.Height),
+            MinWidth = 320, MinHeight = 190, WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }
         };
+        toolsWindow = dialog;
+        dialog.Loaded += (_, _) =>
+        {
+            toolsExclusion = new ToolsExclusion(new System.Windows.Interop.WindowInteropHelper(dialog).Handle);
+            UpdateToolsExclusion();
+        };
+        counters = new();
         foreach (object key in Resources.Keys.Cast<object>().ToArray()) dialog.Resources[key] = Resources[key];
         TextBlock Label(string text, bool heading = false)
         {
@@ -34,41 +52,140 @@ public partial class MainWindow
             panel.Children.Add(b);
             return b;
         }
+        var main = panel;
         void Option(string label, bool state, Action<bool> save)
         {
             var box = new CheckBox { Content = label, IsChecked = state, Margin = new Thickness(0,8,0,6), Foreground = Foreground };
             box.Click += (_,_) => { save(box.IsChecked == true); SaveSettings(); };
             panel.Children.Add(box);
         }
-        Option(L("Сворачивать в трей", "Minimize to tray"),settings.TrayOnMinimize,v => settings.TrayOnMinimize = v);
-        Label(L("Распознавание", "Recognition"), true);
+        var bar = new DockPanel { LastChildFill = true };
+        var compact = new Button { Content = L("Мини", "Mini"), MinWidth = 80 };
+        DockPanel.SetDock(compact, Dock.Right);
+        bar.Children.Add(compact);
+        var pin = new CheckBox { Content = L("Поверх окон", "Always on top"), IsChecked = dialog.Topmost,
+            VerticalAlignment = VerticalAlignment.Center, Foreground = Foreground };
+        pin.Click += (_,_) => { settings.PinDiagnostics = dialog.Topmost = pin.IsChecked == true; SaveSettings(); };
+        bar.Children.Add(pin);
+        panel.Children.Add(bar);
+        var heading = Label("", true);
+        heading.Foreground = (System.Windows.Media.Brush)Resources["Accent"];
+        var meters = new System.Windows.Controls.Primitives.UniformGrid { Columns = 3, Margin = new Thickness(0,4,0,4) };
+        panel.Children.Add(meters);
+        TextBlock Meter(string title, string hint)
+        {
+            var stack = new StackPanel();
+            var number = new TextBlock { FontWeight = FontWeights.SemiBold, FontSize = 18 };
+            stack.Children.Add(new TextBlock { Text = title, FontSize = 12,
+                Foreground = (System.Windows.Media.Brush)Resources["Muted"] });
+            stack.Children.Add(number);
+            meters.Children.Add(new Border { Background = (System.Windows.Media.Brush)Resources["Field"],
+                CornerRadius = new CornerRadius(7), Padding = new Thickness(8,5,4,5),
+                Margin = new Thickness(0,0,4,0), ToolTip = hint, Child = stack });
+            return number;
+        }
+        var polls = Meter(L("Опрос/с", "Polls/s"), L("Запросы кадров, включая пустые", "Frame requests including unchanged frames"));
+        var processed = Meter(L("Кадров/с", "Checks/s"), L("Сколько кадров проанализировано", "Frames processed by recognition"));
+        var latency = Meter(L("P95, мс", "P95, ms"), L("Время анализа 95% кадров без ожидания кадра", "95% of frames were checked within this time, excluding capture wait"));
         diagnosticView = Label("");
+        diagnosticView.MaxHeight = 84;
+        diagnosticView.TextTrimming = TextTrimming.CharacterEllipsis;
+        var process = Process.GetCurrentProcess();
+        var previousCpu = process.TotalProcessorTime;
+        var sampleAt = Stopwatch.GetTimestamp();
+        string usage = "";
+        var extra = new StackPanel();
+        main.Children.Add(extra);
+        panel = extra;
+        var detailInfo = Label("");
+        var breakdown = new TextBlock { FontFamily = new System.Windows.Media.FontFamily("Consolas"),
+            FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,8,0,4) };
+        panel.Children.Add(new Expander
+        {
+            Header = L("Триггеры · проверок/с и мс за проверку", "Triggers · checks/s and ms per check"),
+            Foreground = Foreground, Content = breakdown, Margin = new Thickness(0,8,0,6)
+        });
+        bool mini = false;
+        double wide = dialog.Width, high = dialog.Height;
+        compact.Click += (_,_) =>
+        {
+            mini = !mini;
+            extra.Visibility = mini ? Visibility.Collapsed : Visibility.Visible;
+            compact.Content = mini ? L("Подробнее", "Expand") : L("Мини", "Mini");
+            if (mini) { wide = dialog.ActualWidth; high = dialog.ActualHeight; }
+            dialog.Width = mini ? 355 : wide;
+            dialog.Height = mini ? 302 : high;
+            if (dialog.Left >= 0 && dialog.Left < SystemParameters.WorkArea.Right)
+                dialog.Left = Math.Max(0, Math.Min(dialog.Left, SystemParameters.WorkArea.Right - dialog.Width));
+            if (dialog.Top >= 0 && dialog.Top < SystemParameters.WorkArea.Bottom)
+                dialog.Top = Math.Max(0, Math.Min(dialog.Top, SystemParameters.WorkArea.Bottom - dialog.Height));
+        };
+        string ReportBoss(BossId boss) => settings.CustomBosses.ContainsKey(boss) || Enum.IsDefined(boss)
+            ? settings.BossName(boss) : boss.ToString();
         void Refresh()
         {
-            if (diagnosticView == null) return;
-            string cue = lastMatch is { } m ? $"{settings.BossName(m.Boss)} · {RecognitionLabel(m.Boss, m.Cue)} · {m.At:hh\\:mm\\:ss}" : "—";
-            string resolution = running && Performance.Text.Length > 0 ? $"{bounds.Width} × {bounds.Height}  ·  {Performance.Text}" : "—";
-            diagnosticView.Text = string.Join("\n", RunState.Text, resolution,
-                (battle.Boss is { } boss ? settings.BossName(boss) + " · " + PhaseLabel(boss, statePhase ?? MusicPhase.One) : "—"),
-                L("Состояние", "State") + " · " + battle.State + " / " + battle.Area,
+            if (diagnosticView == null || counters == null) return;
+            toolsExclusion?.RetryIfDue();
+            counters.Publish(settings.English, ReportBoss, RecognitionLabel);
+            if (Stopwatch.GetElapsedTime(sampleAt).TotalSeconds >= 1)
+            {
+                process.Refresh();
+                var cpu = process.TotalProcessorTime;
+                double percent = 100 * (cpu - previousCpu).TotalSeconds / Stopwatch.GetElapsedTime(sampleAt).TotalSeconds / Environment.ProcessorCount;
+                previousCpu = cpu;
+                sampleAt = Stopwatch.GetTimestamp();
+                usage = $"CPU {percent:F1}%    ·    RAM {process.WorkingSet64 / 1048576d:F0} " + L("МиБ", "MiB");
+            }
+            heading.Text = battle.State is (BattleState.Playing or BattleState.Finale or BattleState.Intermediate or BattleState.LastPhase) && battle.Boss is { } boss
+                ? ReportBoss(boss) + " · " + PhaseLabel(boss, battle.Phase) : RunState.Text;
+            string cue = lastMatch is { } m ? RecognitionLabel(m.Boss,m.Cue) +
+                (m.Cue is Cue.ArenaProof or Cue.CombatId ? " (" + ReportBoss(m.Boss) + ")" : "") + " · " +
+                (clock.Elapsed - m.At).TotalSeconds.ToString("F1") + L(" с назад", " s ago") : "—";
+            bool active = running && Performance.Text.Length > 0;
+            polls.Text = active ? $"{metrics.PollRate:F0}" : "—";
+            processed.Text = active ? $"{metrics.Rate:F0}" : "—";
+            latency.Text = active && metrics.Rate > 0 ? $"{metrics.P95:F1}" : "—";
+            var audio = !track.Available ? "—" : !track.Ready ? L("Загрузка", "Loading")
+                : track.Playing ? "▶" : track.Paused ? "Ⅱ" : L("Готов", "Ready");
+            string mode = ModeName + " · " + battle.MaxRate + L(" макс./с"," max/s");
+            if (battle.RushName is { } rush)
+                mode += $" · {rush} {battle.RushStep}/{battle.RushLength}";
+            diagnosticView.Text = string.Join("\n", mode,
                 L("Совпадение", "Match") + " · " + cue,
-                L("Загружено", "Loaded") + " · " + (track.Available ? Path.GetFileName(loadedTrack) : "—"),
-                "OGG · " + (OggPrefixCache.Preparing ? L("подготовка", "preparing") : L("ожидание", "idle")));
+                audio + (track.Available ? "  " + Path.GetFileName(loadedTrack) : ""));
+            detailInfo.Text = string.Join("\n", usage, active ? $"{bounds.Width} × {bounds.Height} · " + Performance.Text.Split('·')[0] : "—",
+                CaptureDetails(),
+                L("Состояние", "State") + " · " + battle.State + " / " + battle.Area +
+                (battle.NextRushBoss is { } next ? "\n" + L("Следующий", "Next") + " · " + ReportBoss(next) : ""),
+                "OGG · " + (OggPrefixCache.Preparing ? L("подготовка", "preparing") : L("ожидание", "idle")),
+                active ? counters.Summary : "");
+            breakdown.Text = active && counters.Details.Length != 0 ? counters.Details : "—";
         }
         Refresh();
-        var pulse = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        var pulse = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
         pulse.Tick += (_,_) => Refresh();
         pulse.Start();
-        dialog.Closed += (_,_) => { pulse.Stop(); diagnosticView = null; lastMatch = null; };
+        dialog.Closed += (_,_) =>
+        {
+            pulse.Stop();
+            process.Dispose();
+            toolsExclusion = null;
+            toolsWindow = null;
+            counters = null;
+            diagnosticView = null;
+            lastMatch = null;
+        };
         ActionButton(L("Скопировать отчёт", "Copy report"), (s,_) =>
         {
             try
             {
-                Clipboard.SetText("DeltaruneMusic 1.0\n" + diagnosticView?.Text);
+                Clipboard.SetText(string.Join("\n", App.ProductTitle, heading.Text, $"Polls/s {polls.Text} · Checks/s {processed.Text} · P95 {latency.Text} ms", diagnosticView?.Text,
+                    detailInfo.Text, breakdown.Text));
                 ((Button)s).Content = L("Скопировано", "Copied");
             }
             catch (System.Runtime.InteropServices.ExternalException) { ((Button)s).Content = L("Повторить", "Retry"); }
         });
+        Option(L("Сворачивать в трей", "Minimize to tray"),settings.TrayOnMinimize,v => settings.TrayOnMinimize = v);
         Label(L("Хранилище", "Storage"), true);
         var storage = Label("…");
         async Task Scan()
@@ -129,7 +246,7 @@ public partial class MainWindow
             await CheckLatest(settings.ReleaseRepository!,true);
             b.IsEnabled = true;
         });
-        dialog.Closing += (_,args) => { if (!SaveRepo()) args.Cancel = true; };
-        dialog.ShowDialog();
+        dialog.Closing += (_,_) => { if (!workingWithConfig && IsVisible && (repo.Text.Trim().Length == 0 || ValidRepo(repo.Text.Trim()))) SaveRepo(); };
+        dialog.Show();
     }
 }

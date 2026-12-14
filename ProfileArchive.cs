@@ -32,9 +32,6 @@ internal static class ProfileArchive
     private sealed record Manifest(int Version, Settings Settings, bool? IncludesAudio = null);
     public sealed record ImportedProfile(Settings Settings, bool IncludesAudio);
 
-    public static void Export(string destination, Settings settings, bool includesAudio) =>
-        ExportSnapshot(destination, JsonSerializer.SerializeToUtf8Bytes(settings, Settings.Json), includesAudio);
-
     public static void ExportSnapshot(string destination, byte[] data, bool includesAudio, Transfer? operation = null)
     {
         string temporary = destination + "." + Guid.NewGuid().ToString("N") + ".tmp";
@@ -64,8 +61,6 @@ internal static class ProfileArchive
                 File.Delete(temporary);
         }
     }
-
-    public static ImportedProfile Import(string source, string audioRoot) => ReadProfile(source, audioRoot, null);
 
     public static ImportedProfile ReadProfile(string source, string audioRoot, Transfer? operation)
     {
@@ -240,4 +235,3 @@ internal static class ProfileArchive
         }
     }
 }
-

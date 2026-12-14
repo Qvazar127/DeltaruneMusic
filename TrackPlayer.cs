@@ -31,6 +31,8 @@ internal sealed class TrackPlayer : IDisposable
     public event Action<string>? Error;
     public bool Available => player != IntPtr.Zero || ogg is not null || decodingOgg is not null;
     public bool Ready => ready;
+    public bool Playing => ready && state == Playback.Playing;
+    public bool Paused => state == Playback.Paused;
 
     public double Volume
     {
@@ -396,5 +398,3 @@ internal static unsafe class MediaFoundation
             player, &unit, &start);
     }
 }
-
-

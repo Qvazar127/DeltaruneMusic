@@ -73,4 +73,3 @@ internal static unsafe class BgraGrayscale
     private static Vector128<short> WeightedPairs(Vector128<byte> pixels) =>
         Sse2.Add(Ssse3.MultiplyAddAdjacent(pixels, Weights), Ssse3.MultiplyAddAdjacent(pixels, ExtraGreen));
 }
-

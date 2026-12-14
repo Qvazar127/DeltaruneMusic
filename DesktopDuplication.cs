@@ -4,8 +4,6 @@ using static DeltaruneMusic.GpuPatchReader;
 
 namespace DeltaruneMusic;
 
-internal enum FrameStatus { Unavailable, Unchanged, Ready }
-
 internal sealed unsafe class DesktopDuplication : IDisposable
 {
     private const int WaitTimeout = unchecked((int)0x887A0027);
@@ -19,8 +17,11 @@ internal sealed unsafe class DesktopDuplication : IDisposable
     private bool frameHeld;
     private long lastFailure;
 
-    public FrameStatus Poll(IntPtr game, PixelBox client)
+    public uint Coalesced { get; private set; }
+
+    public FrameStatus Poll(IntPtr game, PixelBox client, uint timeoutMs = 0)
     {
+        Coalesced = 0;
         IntPtr current = MonitorFromWindow(game, 2);
         if (current != monitor)
         {
@@ -44,7 +45,7 @@ internal sealed unsafe class DesktopDuplication : IDisposable
         IntPtr resource = IntPtr.Zero;
         var acquire = (delegate* unmanaged[Stdcall]<IntPtr, uint, FrameInfo*, IntPtr*, int>)
             Slot(duplication, 8); // IDXGIOutputDuplication::AcquireNextFrame
-        int result = acquire(duplication, 0, &frame, &resource);
+        int result = acquire(duplication, timeoutMs, &frame, &resource);
         if (result == WaitTimeout)
             return FrameStatus.Unchanged;
         if (result < 0)
@@ -56,6 +57,7 @@ internal sealed unsafe class DesktopDuplication : IDisposable
             // Desktop Duplication can wake for a separate cursor update without changing any image pixels.
             if (frame.LastPresent == 0 && client == lastClient)
                 return FrameStatus.Unchanged;
+            if (frame.Accumulated > 1) Coalesced = frame.Accumulated - 1;
 
             Guid id = TextureId;
             if (Marshal.QueryInterface(resource, ref id, out texture) < 0)
@@ -67,6 +69,8 @@ internal sealed unsafe class DesktopDuplication : IDisposable
     }
 
     public byte[]? ReadGray(PixelBox box) => reader?.Read(texture, outputBounds, box);
+
+    public byte[]? ReadColor(PixelBox box) => reader?.Read(texture, outputBounds, box, color: true);
 
     public void ReleaseFrame()
     {
@@ -204,4 +208,3 @@ internal sealed unsafe class DesktopDuplication : IDisposable
     [DllImport("dxgi.dll")] private static extern int CreateDXGIFactory1(ref Guid id, out IntPtr factory);
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr window, uint flags);
 }
-

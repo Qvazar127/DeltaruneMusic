@@ -211,4 +211,3 @@ internal sealed class CustomBossEditor : Window
         clearTrack.IsEnabled = !string.IsNullOrWhiteSpace(path);
     }
 }
-

@@ -77,17 +77,47 @@ internal static class Bosses
     };
 }
 
+internal enum ScanMode { Economy, Balanced, Fast }
+
 internal sealed partial class BossSession
 {
-    private static readonly TimeSpan CardInterval = TimeSpan.FromMilliseconds(67);
+    private ScanMode mode = ScanMode.Balanced;
+    public ScanMode Mode
+    {
+        get => mode;
+        set
+        {
+            if (mode == value) return;
+            mode = value;
+            nextCardCheck = nextNavigationCheck = nextArenaCheck = nextRushCardCheck = nextRushStageCheck =
+                nextAction = nextModifier = nextExit = nextPrompt = nextDetail = nextArenaDetail = TimeSpan.Zero;
+        }
+    }
+
+    public int MaxRate => Mode == ScanMode.Economy ? 30 : 60;
+    public int NormalRate => Mode switch { ScanMode.Economy => 15, ScanMode.Fast => 60, _ => 30 };
+    private int DetailRate => Mode switch { ScanMode.Economy => 15, ScanMode.Fast => 60, _ => 20 };
+    private int SlowRate => Mode == ScanMode.Fast ? 60 : 15;
+    public int CaptureRate => HasWatchedBosses ? MaxRate : NormalRate;
+    private TimeSpan nextAction, nextModifier, nextExit, nextPrompt, nextDetail, nextArenaDetail;
+    private bool ordinary, precheckDetails;
+
+    // Advance from the previous deadline so a few microseconds of jitter don't halve the rate.
+    // At the mode maximum inspect every fresh frame. Never queue catch-up work.
+    private bool Due(TimeSpan now, ref TimeSpan next, int hz)
+    {
+        if (hz >= MaxRate) return true;
+        if (now + TimeSpan.FromMilliseconds(1) < next) return false;
+        var period = TimeSpan.FromTicks(TimeSpan.TicksPerSecond / hz);
+        next = next == TimeSpan.Zero || next + period <= now ? now + period : next + period;
+        return true;
+    }
     private static readonly TimeSpan CustomSelectionGrace = TimeSpan.FromSeconds(45);
-    private static readonly TimeSpan ArenaInterval = TimeSpan.FromMilliseconds(130);
     private static readonly TimeSpan LeaveWindow = TimeSpan.FromMilliseconds(1450);
     private static readonly TimeSpan ReturnWindow = TimeSpan.FromMilliseconds(1750);
     private static readonly TimeSpan FightEntryWindow = TimeSpan.FromMilliseconds(1400);
     private static readonly TimeSpan NavigationGrace = TimeSpan.FromMilliseconds(2250);
     private static readonly TimeSpan UnidentifiedArenaConfirm = TimeSpan.FromMilliseconds(200);
-    private static readonly TimeSpan PinkProbeInterval = TimeSpan.FromMilliseconds(100);
     private static readonly TimeSpan PinkConfirmationWindow = TimeSpan.FromSeconds(3);
     // Longer and route-specific names are checked before their base variants.
     private static readonly BossId[] DetectionOrder =
@@ -123,6 +153,7 @@ internal sealed partial class BossSession
     private BossId? pendingCustomBoss;
     private TimeSpan customCardUntil;
     private TimeSpan navigationUntil;
+    private Cue? stableMenu;
     private TimeSpan? navigationHudSince;
     private bool keepAsrielTrack;
     private TimeSpan nextNavigationCheck;
@@ -130,6 +161,8 @@ internal sealed partial class BossSession
     private TimeSpan? returningUntil;
     private TimeSpan? enteringUntil;
     private TimeSpan lastFightOptions;
+    private bool onCarousel;
+    private TimeSpan weirdOpeningUntil;
     private bool inFightOptions;
     private bool confirmedFightCard;
     private bool returnedToCard;
@@ -140,9 +173,8 @@ internal sealed partial class BossSession
     private TimeSpan observationTime;
     private static readonly TimeSpan AsrielIntroGrace = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan AsrielFlashGrace = TimeSpan.FromSeconds(5);
-    private TimeSpan nextAsrielTextCheck;
     private TimeSpan? asrielIntroUntil;
-    private TimeSpan? asrielWhiteUntil;
+    private TimeSpan? asrielWhiteUntil, asrielDimSince, asrielTargetUntil;
 
     public BossId? Boss { get; private set; }
     public NavigationArea Area { get; private set; }
@@ -169,6 +201,8 @@ internal sealed partial class BossSession
         watchedArenaCandidates = ArenaCandidates.Where(WatchesBoss).ToArray();
         watchedUndertaleCandidates = UndertaleCandidates.Where(WatchesBoss).ToArray();
         watchedCards = DetectionOrder.Where(WatchesBoss).ToArray();
+        recoverKnight = KnightRush.Skip(1).Any(WatchesBoss);
+        recoverBoss = BossRush.Skip(1).Any(WatchesBoss);
         watchesBossRush = BossRush.Any(WatchesBoss);
         watchesKnightRush = KnightRush.Any(WatchesBoss);
         if (rushStage < 0 && Boss is { } boss && !WatchesBoss(boss) ||
@@ -218,9 +252,12 @@ internal sealed partial class BossSession
         visibleCard = null;
         nextCardCheck = TimeSpan.Zero;
         nextArenaCheck = TimeSpan.Zero;
-        nextNavigationCheck = TimeSpan.Zero;
+        nextNavigationCheck = nextAction = nextModifier = nextExit = nextPrompt = nextDetail = nextArenaDetail = TimeSpan.Zero;
         leaveUntil = returningUntil = enteringUntil = null;
         Area = NavigationArea.None;
+        stableMenu = null;
+        onCarousel = false;
+        weirdOpeningUntil = TimeSpan.Zero;
         FightEntryStarted = false;
         navigationHudSince = null;
         pendingCustomBoss = null;
@@ -241,13 +278,30 @@ internal sealed partial class BossSession
         if (!HasPlaybackTargets)
             return;
         observationTime = now;
-        bool checkNavigation = now >= nextNavigationCheck;
-        if (checkNavigation)
-            nextNavigationCheck = now + CardInterval;
-        if (IsInFight && ObserveExit(now, sees, checkNavigation))
+        bool checkNavigation = Due(now, ref nextNavigationCheck, NormalRate);
+        ordinary = Due(now, ref nextAction, NormalRate);
+        // While a static menu is confirmed, avoid scanning every boss. A missed
+        // confirmation falls through to normal detection on this same frame.
+        if (stableMenu is { } menu)
+        {
+            if (State == BattleState.Waiting && Area != NavigationArea.None &&
+                rush is null && pendingCustomBoss is null && !inFightOptions && !returnedToCard)
+            {
+                if (!checkNavigation || menu == Cue.ModifierEditor && !Due(now, ref nextModifier, SlowRate))
+                    return;
+                if (sees(BossId.Sans, menu) && (menu != Cue.Shop || sees(BossId.Sans, Cue.ShopControls)))
+                {
+                    SetNavigation(Area, now);
+                    return;
+                }
+            }
+            stableMenu = null;
+        }
+
+        if (IsInFight && ObserveExit(now, sees, Due(now, ref nextPrompt, SlowRate)))
             return;
 
-        if (inFightOptions && Area == NavigationArea.Menu && !returnedToCard &&
+        if (ordinary && inFightOptions && Area == NavigationArea.Menu && !returnedToCard &&
             now - lastFightOptions <= FightEntryWindow && sees(BossId.Sans, Cue.FightEntryMosaic))
         {
             // The modifier editor slides over the same border that the battle tiles cut.
@@ -257,6 +311,7 @@ internal sealed partial class BossSession
             FightEntryStarted = true;
             Area = NavigationArea.None;
             enteringUntil = now + FightEntryWindow;
+            visibleCard = null;
             inFightOptions = false;
         }
 
@@ -268,16 +323,20 @@ internal sealed partial class BossSession
         }
         returningUntil = null;
 
-        if (ObserveRush(now, sees, checkNavigation))
+        if ((rush != null || !(now < enteringUntil)) && ObserveRush(now, sees, checkNavigation))
             return;
 
-        if (HasWatchedBosses && State is (BattleState.Waiting or BattleState.Selected or BattleState.Retry) &&
-            now >= nextCardCheck)
+        if (ObserveSelection(now, sees, checkNavigation))
+            return;
+
+        if (HasWatchedBosses && !(now < enteringUntil) &&
+            State is (BattleState.Waiting or BattleState.Selected or BattleState.Retry) &&
+            Due(now, ref nextCardCheck, NormalRate))
         {
-            nextCardCheck = now + CardInterval;
             visibleCard = null;
             if (!HasBattleHud(sees))
             {
+                precheckDetails = Due(now, ref nextDetail, DetailRate);
                 visibleCard = FindCard(sees);
                 if (visibleCard is not null)
                     pendingCustomBoss = null;
@@ -297,7 +356,7 @@ internal sealed partial class BossSession
         try
         {
             var profile = Boss ?? BossId.Sans;
-            battle.Observe(now, matchActive, allowRetry: true, simple: profile != BossId.Sans,
+            battle.Observe(now, matchActive, allowRetry: true, simple: profile != BossId.Sans, probeLight: ordinary || profile != BossId.WeirdSpamton,
                 selectionGrace: customProfiles.ContainsKey(profile) ? CustomSelectionGrace : null);
             if (State == BattleState.Waiting)
                 Boss = null;
@@ -324,9 +383,9 @@ internal sealed partial class BossSession
         }
 
         if (HasWatchedBosses && visibleCard is null && State is (BattleState.Waiting or BattleState.Selected) &&
-            now >= nextArenaCheck)
+            Due(now, ref nextArenaCheck, Boss is null ? NormalRate : MaxRate))
         {
-            nextArenaCheck = now + ArenaInterval;
+            precheckDetails = Due(now, ref nextArenaDetail, DetailRate);
             if (FindArenaBoss(sees) is { } boss && !sees(boss, Cue.Defeat) && !sees(boss, Cue.End))
             {
                 Boss = boss;
@@ -335,7 +394,7 @@ internal sealed partial class BossSession
             }
         }
 
-        if (!IsInFight && visibleCard is null && pendingCustomBoss is { } customBoss)
+        if (ordinary && !IsInFight && visibleCard is null && pendingCustomBoss is { } customBoss)
         {
             if (now > customCardUntil || !WatchesBoss(customBoss) || !customProfiles.TryGetValue(customBoss, out var customPhases))
                 pendingCustomBoss = null;
@@ -347,6 +406,11 @@ internal sealed partial class BossSession
                 battle.AttachToFight(false);
             }
         }
+
+        // The entrance uncovers the same TP tiles that the victory covers.
+        // Ignore only this inferred result cue while the opening finishes.
+        if (Boss == BossId.WeirdKnight && State == BattleState.Playing && previousState != BattleState.Playing)
+            weirdOpeningUntil = now + TimeSpan.FromMilliseconds(650);
 
         if (IsInFight)
         {
@@ -364,6 +428,100 @@ internal sealed partial class BossSession
             ObserveNavigation(now, sees);
     }
 
+    // The list contains several readable neighbours. Only a setup card can
+    // commit a normal boss. Side A/B and custom profiles also use list cues.
+    private bool ObserveSelection(TimeSpan now, Func<BossId, Cue, bool> sees, bool checkNavigation)
+    {
+        if (IsInFight || rush != null || now < enteringUntil ||
+            (!HasWatchedBosses && !ChecksArea(NavigationArea.Menu)))
+            return false;
+        if (!checkNavigation)
+            return onCarousel || inFightOptions && now - lastFightOptions < TimeSpan.FromMilliseconds(60);
+
+        onCarousel = false;
+        if (sees(BossId.Sans, Cue.FightList))
+        {
+            var variant = WatchesKaizo ? FindKaizoTitle(sees, Cue.SelectedTitle) : null;
+            EnterNavigation(NavigationArea.Menu, now);
+            onCarousel = true;
+            if (variant is { } knight && WatchesBoss(knight))
+            {
+                Boss = visibleCard = knight;
+                battle.Select(now);
+            }
+            else if (customProfiles.Count > 0)
+                ObserveCustomCards(now, sees);
+            return true;
+        }
+
+        if (!sees(BossId.Sans, Cue.FightMusicPanel))
+            return false;
+
+        // A setup screen can slide vertically. Search the common title strip
+        // first, then use the old patterns for other bosses and custom cards.
+        BossId? card = null;
+        if (HasWatchedBosses)
+        {
+            card = WatchesKaizo ? FindKaizoTitle(sees, Cue.CardTitle) : null;
+            if (card is null)
+            {
+                foreach (var id in SetupTitles)
+                {
+                    if (!WatchesBoss(id) || !sees(id, Cue.CardTitle))
+                        continue;
+                    // Coarse titles can confuse LANCER/QUEEN and ASGORE/GERSON. Require the
+                    // more detailed name template before allowing a generic HUD start.
+                    if (id is BossId.Queen or BossId.Gerson && !sees(id, Cue.Boss))
+                        continue;
+                    // PINK and SANS can both match the coarse KING title.
+                    // Require the King's portrait even when Pink has no track.
+                    if (id == BossId.King && (!sees(id, Cue.CardArt) || sees(BossId.Sans, Cue.Boss)))
+                        continue;
+                    if (id == BossId.WeirdSpamton && !sees(id, Cue.SpamtonPortrait))
+                        continue;
+                    if (id == BossId.WeirdKnight && (sees(BossId.WeirdSpamton, Cue.SpamtonPortrait) || !sees(id, Cue.CardArt)))
+                        continue;
+                    card = id;
+                    break;
+                }
+            }
+            if (card is null && confirmedFightCard && Boss is { } current && sees(current, Cue.Boss) &&
+                (current != BossId.King || sees(current, Cue.CardArt)))
+                card = current;
+            if (card is null)
+            {
+                precheckDetails = true;
+                card = FindCard(sees);
+            }
+            if (card is null)
+                ObserveCustomCards(now, sees);
+            else
+                pendingCustomBoss = null;
+        }
+
+        if (card is { } detected)
+        {
+            if (Boss != detected)
+                battle.Reset();
+            Boss = visibleCard = WatchesBoss(detected) ? detected : null;
+            confirmedFightCard = true;
+            if (Boss != null)
+                battle.Select(now);
+        }
+
+        inFightOptions = true;
+        lastFightOptions = now;
+        if (!returnedToCard)
+            SetNavigation(NavigationArea.Menu, now);
+        return true;
+    }
+
+    private static readonly BossId[] SetupTitles =
+    [
+        BossId.WeirdSpamton, BossId.WeirdKnight, BossId.King, BossId.Queen,
+        BossId.Spamton, BossId.Gerson, BossId.Titan
+    ];
+
     private bool IsInFight => State is not (BattleState.Waiting or BattleState.Selected or BattleState.Retry);
 
     private static bool HasBattleHud(Func<BossId, Cue, bool> sees) =>
@@ -378,7 +536,7 @@ internal sealed partial class BossSession
             leaveUntil = null;
             return false;
         }
-        if (!(sees(BossId.Sans, Cue.ExitMosaic) || sees(BossId.Sans, Cue.ExitBlackout)) ||
+        if (!Due(now, ref nextExit, NormalRate) || !(sees(BossId.Sans, Cue.ExitMosaic) || sees(BossId.Sans, Cue.ExitBlackout)) ||
             sees(BossId.Sans, Cue.LeavePrompt))
             return false;
 
@@ -397,7 +555,7 @@ internal sealed partial class BossSession
 
         if (!hasHud && (HasWatchedBosses || ChecksArea(NavigationArea.Menu)) &&
             (sees(BossId.Sans, Cue.FightOptions) && sees(BossId.Sans, Cue.FightSetup) ||
-             Area == NavigationArea.Menu && sees(BossId.Sans, Cue.FightMusicPanel)))
+             sees(BossId.Sans, Cue.FightMusicPanel)))
         {
             if (IsInFight)
                 ReturnFromFight(now, mosaic: false);
@@ -436,7 +594,10 @@ internal sealed partial class BossSession
         else if (ChecksArea(NavigationArea.Shop) && sees(BossId.Sans, Cue.Shop) && sees(BossId.Sans, Cue.ShopControls))
             EnterNavigation(NavigationArea.Shop, now);
         else if (ChecksArea(NavigationArea.Menu) && sees(BossId.Sans, Cue.Lobby))
+        {
             EnterNavigation(NavigationArea.Menu, now);
+            stableMenu = Cue.Lobby;
+        }
         else if (ChecksArea(NavigationArea.Menu) && sees(BossId.Sans, Cue.FightList))
         {
             // On the carousel the normal card pass may have just selected another boss.
@@ -446,7 +607,7 @@ internal sealed partial class BossSession
         }
         else if (!hasHud && !returnedToCard && ChecksArea(NavigationArea.Menu) && visibleCard is not null)
             SetNavigation(NavigationArea.Menu, now);
-        else if (!hasHud && ObserveModifierEditor(now, sees))
+        else if (!hasHud && Due(now, ref nextModifier, SlowRate) && ObserveModifierEditor(now, sees))
             return;
         else if (returningUntil is null)
         {
@@ -475,7 +636,10 @@ internal sealed partial class BossSession
 
         inFightOptions = confirmedFightCard = false;
         if (!returnedToCard)
+        {
             SetNavigation(NavigationArea.Menu, now);
+            stableMenu = Cue.ModifierEditor;
+        }
         return true;
     }
 
@@ -489,6 +653,12 @@ internal sealed partial class BossSession
         customPhase = 0;
         pendingCustomBoss = null;
         SetNavigation(area, now);
+        stableMenu = area switch
+        {
+            NavigationArea.Party => Cue.Party,
+            NavigationArea.Shop => Cue.Shop,
+            _ => null
+        };
         ResetPinkCurtains();
     }
 
@@ -531,7 +701,19 @@ internal sealed partial class BossSession
     private BossId? FindArenaBoss(Func<BossId, Cue, bool> sees)
     {
         if (Boss is { } selected)
-            return IsInArena(selected, sees) ? selected : null;
+        {
+            if (IsInArena(selected, sees))
+                return selected;
+            // A missed setup card must not lock out a different arena for eight seconds.
+            // Keep dedicated start rules for Sans, custom fights and both Kaizo sides.
+            if (customProfiles.ContainsKey(selected) || IsKaizo(selected))
+                return null;
+            // A fast return can skip both the list and the new setup screen.
+            // Let a positive Undertale identity supersede a stale card only after exit.
+            if (!(returnedToCard && sees(BossId.Sans, Cue.UndertaleHud)) &&
+                (selected == BossId.Sans || !sees(BossId.Knight, Cue.ArenaHud)))
+                return null;
+        }
 
         if (watchedUndertaleCandidates.Length > 0 && sees(BossId.Sans, Cue.UndertaleHud))
         {
@@ -554,19 +736,19 @@ internal sealed partial class BossSession
         {
             if ((candidate is BossId.Queen or BossId.Jevil) && sees(candidate, Cue.Start))
                 return candidate;
-            if (HasArenaIdentity(candidate, sees))
+            if (HasArenaIdentity(candidate, sees, precheckDetails))
                 return candidate;
         }
 
         return null;
     }
 
-    private static bool IsInArena(BossId boss, Func<BossId, Cue, bool> sees)
+    private bool IsInArena(BossId boss, Func<BossId, Cue, bool> sees)
     {
         if (Bosses.IsUndertaleBoss(boss))
-            return sees(BossId.Sans, Cue.UndertaleHud) && HasArenaIdentity(boss, sees);
+            return sees(BossId.Sans, Cue.UndertaleHud) && HasArenaIdentity(boss, sees, precheckDetails);
         var hud = boss is BossId.Sans or BossId.Undyne or BossId.Eram ? boss : BossId.Knight;
-        return sees(hud, Cue.ArenaHud) && HasArenaIdentity(boss, sees);
+        return sees(hud, Cue.ArenaHud) && HasArenaIdentity(boss, sees, precheckDetails);
     }
 
     private BossId? FindCard(Func<BossId, Cue, bool> sees)
@@ -576,9 +758,15 @@ internal sealed partial class BossSession
 
         foreach (var candidate in watchedCards)
         {
-            if ((Bosses.IsUndertaleBoss(candidate) || IsKaizo(candidate)) && !sees(BossId.Knight, Cue.CardScreen))
+            // Between optional prechecks, confirm a positive title on the same frame.
+            bool screen = Bosses.IsUndertaleBoss(candidate) || IsKaizo(candidate);
+            if (screen && precheckDetails && !sees(BossId.Knight, Cue.CardScreen))
                 continue;
-            if (!sees(candidate, Cue.Boss) || (NeedsCardArt(candidate) && !sees(candidate, Cue.CardArt)))
+            if (!sees(candidate, Cue.Boss))
+                continue;
+            if (screen && !precheckDetails && !sees(BossId.Knight, Cue.CardScreen))
+                continue;
+            if (NeedsCardArt(candidate) && !sees(candidate, Cue.CardArt))
                 continue;
             return candidate;
         }
@@ -613,16 +801,21 @@ internal sealed partial class BossSession
         BossId.King or BossId.Tenna or BossId.Gerson or BossId.Titan or BossId.Pink or BossId.Flowery ||
         Bosses.IsUndertaleBoss(boss);
 
-    private static bool HasArenaIdentity(BossId boss, Func<BossId, Cue, bool> sees)
+    private static bool HasArenaIdentity(BossId boss, Func<BossId, Cue, bool> sees, bool precheck = true)
     {
         if (boss == BossId.UndyneClassic)
             return sees(boss, Cue.PlayerControls) && sees(boss, Cue.CombatId);
-        if ((IsKaizo(boss) || boss is BossId.Knight or BossId.Spamton or BossId.WeirdKnight) &&
-            !sees(boss, Cue.ArenaProof))
-            return false;
-
-        return sees(boss, Cue.CombatId) && (boss != BossId.Knight || !sees(BossId.KaizoKnight, Cue.CombatId));
+        bool proof = IsKaizo(boss) || boss is BossId.Knight or BossId.Spamton or BossId.WeirdKnight;
+        if (proof && precheck && !sees(boss, Cue.ArenaProof)) return false;
+        if (!sees(boss, Cue.CombatId)) return false;
+        if (proof && !precheck && !sees(boss, Cue.ArenaProof)) return false;
+        return boss != BossId.Knight || !sees(BossId.KaizoKnight, Cue.CombatId);
     }
+
+    private bool CanStartFromSetup(BossId profile) =>
+        State == BattleState.Selected && confirmedFightCard &&
+        (observationTime < enteringUntil || inFightOptions && observationTime - lastFightOptions < FightEntryWindow) &&
+        (IsKaizo(profile) || Array.IndexOf(SetupTitles, profile) >= 0);
 
     private bool Sees(Cue cue)
     {
@@ -631,6 +824,13 @@ internal sealed partial class BossSession
             return false;
         if (!WatchesBoss(profile) &&
             !(rushStage >= 0 && profile == BossId.KaizoKnight && cue is (Cue.FinalHit or Cue.FinalImpact)))
+            return false;
+        if (!ordinary && (cue == Cue.Menu ||
+            profile == BossId.Sans && cue == Cue.FirstTurn && State == BattleState.Intro ||
+            profile == BossId.Titan && cue == Cue.FinaleStart ||
+            profile == BossId.Spamton && cue == Cue.FinaleStop ||
+            profile == BossId.WeirdKnight && cue == Cue.MusicStop ||
+            cue is (Cue.Start or Cue.End or Cue.Defeat) && customProfiles.ContainsKey(profile)))
             return false;
         return cue switch
         {
@@ -650,6 +850,10 @@ internal sealed partial class BossSession
             Cue.BattleResume when profile != BossId.Papyrus => false,
             Cue.BattleResume =>
                 !PauseAfterPapyrusBones || match!(profile, Cue.PlayerControls) || match(profile, cue),
+            // During a confirmed transition the first visible battle UI
+            // is enough even when the first line has already been skipped.
+            Cue.Start when CanStartFromSetup(profile) &&
+                (match!(BossId.Sans, Cue.OpeningHud) || match(BossId.Knight, Cue.ArenaHud)) => true,
             Cue.Start when profile == BossId.UndyneClassic =>
                 match!(profile, Cue.PlayerControls) && match(profile, Cue.CombatId),
             Cue.Start when profile == BossId.WeirdKnight =>
@@ -670,7 +874,7 @@ internal sealed partial class BossSession
             Cue.MusicStop when profile == BossId.Eram =>
                 match!(profile, Cue.EramBlackout) || match(profile, cue),
             Cue.MusicStop when profile == BossId.WeirdKnight =>
-                match!(profile, Cue.WeirdKnightMosaic) || match(profile, cue),
+                observationTime >= weirdOpeningUntil && match!(profile, Cue.WeirdKnightMosaic) || match!(profile, cue),
             Cue.FinaleStop when profile == BossId.Spamton =>
                 match!(profile, Cue.SpamtonBlackout) || match(profile, cue),
             _ => match!(profile, cue)
@@ -690,9 +894,8 @@ internal sealed partial class BossSession
 
             // The narration about the friends' SOULs appears after the sixth rescue too.
             // Arm on the final dialogue before accepting a white flash.
-            if (asrielIntroUntil is null && asrielWhiteUntil is null && now >= nextAsrielTextCheck)
+            if (asrielIntroUntil is null && asrielWhiteUntil is null)
             {
-                nextAsrielTextCheck = now + CardInterval;
                 if (sees(BossId.Asriel, Cue.AsrielFlashIntro))
                     asrielIntroUntil = now + AsrielIntroGrace;
             }
@@ -700,19 +903,33 @@ internal sealed partial class BossSession
             if (asrielWhiteUntil is null && asrielIntroUntil is not null && sees(BossId.Asriel, Cue.AsrielFlashFull))
                 asrielWhiteUntil = now + AsrielFlashGrace;
 
-            if (asrielWhiteUntil is not null)
-                return sees(BossId.Asriel, Cue.AsrielFlashClear) &&
-                    (sees(BossId.Sans, Cue.UndertaleHud) || sees(BossId.Asriel, Cue.LastPhaseStart));
         }
 
-        // Retain the exact SAVE target as a fallback for skipped dialogue or missed frames.
-        return sees(BossId.Asriel, Cue.LastPhaseStart) && sees(BossId.Asriel, Cue.AsrielFlashClear);
+        // A target can appear during the fade. Prefer the first fully clear
+        // frame. Allow elevated black levels only after a sustained dark return.
+        bool armed = State == BattleState.Intermediate && asrielWhiteUntil is not null;
+        bool returningHud = armed && sees(BossId.Sans, Cue.UndertaleHud);
+        // The SAVE target may only be readable just before the flash clears.
+        if (!returningHud && sees(BossId.Asriel, Cue.LastPhaseStart))
+            asrielTargetUntil = observationTime + TimeSpan.FromMilliseconds(450);
+        if (!returningHud && !(observationTime <= asrielTargetUntil))
+        {
+            asrielDimSince = null;
+            return false;
+        }
+        if (sees(BossId.Asriel, Cue.AsrielFlashClear)) return true;
+        if (!sees(BossId.Asriel, Cue.AsrielFlashReturn))
+        {
+            asrielDimSince = null;
+            return false;
+        }
+        asrielDimSince ??= observationTime;
+        return observationTime - asrielDimSince >= TimeSpan.FromMilliseconds(180);
     }
 
     private void ResetAsrielFlash()
     {
-        asrielIntroUntil = asrielWhiteUntil = null;
-        nextAsrielTextCheck = TimeSpan.Zero;
+        asrielIntroUntil = asrielWhiteUntil = asrielDimSince = asrielTargetUntil = null;
     }
 
     private void ResetPinkCurtains()
@@ -725,9 +942,8 @@ internal sealed partial class BossSession
     private bool ShouldClosePinkCurtain()
     {
         var now = observationTime;
-        if ((confirmedCurtains > 0 || pendingCurtain is not null) && now >= nextPinkResetCheck)
+        if ((confirmedCurtains > 0 || pendingCurtain is not null) && Due(now, ref nextPinkResetCheck, Mode == ScanMode.Fast ? 60 : 10))
         {
-            nextPinkResetCheck = now + PinkProbeInterval;
             if (match!(BossId.Pink, Cue.PinkResetAttack))
             {
                 ResetPinkCurtains();
@@ -736,9 +952,8 @@ internal sealed partial class BossSession
         }
         if (confirmedCurtains == 2)
             return match!(BossId.Pink, Cue.PinkCurtain) || match(BossId.Pink, Cue.BattleFade);
-        if (now < nextPinkProbe)
+        if (!Due(now, ref nextPinkProbe, 10))
             return false;
-        nextPinkProbe = now + PinkProbeInterval;
 
         if (pendingCurtain is { } pending && now - pending > PinkConfirmationWindow)
             pendingCurtain = null;
@@ -756,6 +971,3 @@ internal sealed partial class BossSession
         return false;
     }
 }
-
-
-

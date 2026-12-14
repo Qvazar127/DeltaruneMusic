@@ -8,7 +8,7 @@ internal sealed unsafe class GpuPatchReader(IntPtr device, IntPtr context) : IDi
     private int width, height;
     private byte[] gray = [];
 
-    public byte[]? Read(IntPtr texture, PixelBox sourceBounds, PixelBox box)
+    public byte[]? Read(IntPtr texture, PixelBox sourceBounds, PixelBox box, bool color = false)
     {
         if (texture == IntPtr.Zero || !box.HasArea)
             return null;
@@ -51,6 +51,14 @@ internal sealed unsafe class GpuPatchReader(IntPtr device, IntPtr context) : IDi
 
         try
         {
+            if (color)
+            {
+                int stride = checked(box.Width * 4);
+                byte[] bgra = new byte[checked(stride * box.Height)];
+                for (int row = 0; row < box.Height; row++)
+                    Marshal.Copy(memory.Data + row * (int)memory.RowPitch, bgra, row * stride, stride);
+                return bgra;
+            }
             if (gray.Length < box.Width * box.Height)
                 gray = new byte[box.Width * box.Height];
 
@@ -92,4 +100,3 @@ internal sealed unsafe class GpuPatchReader(IntPtr device, IntPtr context) : IDi
     internal static extern int D3D11CreateDevice(IntPtr adapter, uint driverType, IntPtr software, uint flags,
         IntPtr levels, uint levelCount, uint sdkVersion, out IntPtr device, IntPtr level, out IntPtr context);
 }
-

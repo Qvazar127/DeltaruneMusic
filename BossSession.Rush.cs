@@ -21,6 +21,12 @@ internal sealed partial class BossSession
     private TimeSpan? rushArrivalSeen;
     private TimeSpan? kaizoGoneSince;
     private bool kaizoCleared;
+    private TimeSpan nextRecovery;
+    private TimeSpan? soloSince, recoverySince;
+    public string? RushName => rush == null ? null : ReferenceEquals(rush, KnightRush) ? "Knight Rush" : "Boss Rush";
+    public int RushStep => rushStage + 1;
+    public int RushLength => rush?.Length ?? 0;
+    private bool recoverKnight = true, recoverBoss = true;
     private bool watchesBossRush = true;
     private bool watchesKnightRush = true;
 
@@ -29,6 +35,8 @@ internal sealed partial class BossSession
 
     private void ClearRush()
     {
+        nextRecovery = TimeSpan.Zero;
+        soloSince = recoverySince = null;
         rush = null;
         rushStage = -1;
         nextRushCardCheck = nextRushStageCheck = TimeSpan.Zero;
@@ -41,9 +49,8 @@ internal sealed partial class BossSession
         if (rushStage < 0)
         {
             if (!IsInFight && (watchesBossRush || watchesKnightRush || Area == NavigationArea.Menu) &&
-                now >= nextRushCardCheck)
+                Due(now, ref nextRushCardCheck, NormalRate))
             {
-                nextRushCardCheck = now + CardInterval;
                 if ((watchesBossRush || Area == NavigationArea.Menu) && sees(BossId.Sans, Cue.BossRushCard))
                     ObserveRushCard(watchesBossRush ? BossRush : null, now);
                 else if ((watchesKnightRush || Area == NavigationArea.Menu) && sees(BossId.Sans, Cue.KnightRushCard))
@@ -54,19 +61,27 @@ internal sealed partial class BossSession
             }
 
             if (rush is null)
-                return false;
-            if (!IsRushArrival(rush[0], sees))
+                return RecoverRush(now, sees);
+            if (IsInFight && Boss == rush[0])
+            {
+                // Ordinary recognition won the first frame. Keep that audio position.
+                rushStage = 0;
+                soloSince = recoverySince = null;
+                return true;
+            }
+            if (!IsRushArrival(rush[0], sees) &&
+                !(rush[0] == BossId.Jevil && sees(BossId.Knight, Cue.ArenaHud) && sees(BossId.Jevil, Cue.Start)))
                 return false;
 
             StartRushStage(0);
             return true;
         }
 
-        if (checkNavigation && !sees(BossId.Knight, Cue.ArenaHud) &&
+        if (!sees(BossId.Knight, Cue.ArenaHud) &&
             (sees(BossId.Sans, ReferenceEquals(rush, BossRush) ? Cue.BossRushResult : Cue.KnightRushResult) ||
              sees(BossId.Sans, Cue.CommonDefeat) ||
-             sees(BossId.Sans, Cue.FightList) || sees(BossId.Sans, Cue.Lobby) ||
-             sees(BossId.Sans, Cue.BossRushCard) || sees(BossId.Sans, Cue.KnightRushCard)))
+             checkNavigation && (sees(BossId.Sans, Cue.FightList) || sees(BossId.Sans, Cue.Lobby) ||
+             sees(BossId.Sans, Cue.BossRushCard) || sees(BossId.Sans, Cue.KnightRushCard))))
         {
             ReturnFromFight(now, mosaic: false);
             battle.Reset();
@@ -94,7 +109,7 @@ internal sealed partial class BossSession
             {
                 // The two forms share a sprite. Wait for the defeated form to leave before
                 // accepting the very same sprite as Side B.
-                if (IsRushArrival(current, sees))
+                if (sees(current, Cue.FinalImpact) || IsRushArrival(current, sees))
                     kaizoGoneSince = null;
                 else
                     kaizoGoneSince ??= now;
@@ -103,11 +118,26 @@ internal sealed partial class BossSession
                     return true;
             }
         }
-        else if (State == BattleState.Playing && rushArrivalSeen is null && now < nextRushStageCheck)
-            return true;
-
-        nextRushStageCheck = now + ArenaInterval;
-        if (!IsRushArrival(next, sees))
+        // Only the scrolling intro sample has a lower cadence. Never delay the sprite or start cue.
+        bool arrived = next == BossId.Flowery
+            ? (Due(now, ref nextRushStageCheck, NormalRate) && sees(next, Cue.RushArrival)) ||
+                sees(next, Cue.CombatId) || sees(next, Cue.Start)
+            : IsRushArrival(next, sees);
+        if (current == BossId.Knight && next == BossId.WeirdKnight && !arrived)
+        {
+            // During a skip neither the line nor the animated sprite is reliable.
+            // The party HUD turns into a centered KRIS panel in Weird Route.
+            if (sees(BossId.WeirdKnight, Cue.ArenaProof) && !sees(BossId.Knight, Cue.ArenaProof))
+                soloSince ??= now;
+            else
+                soloSince = null;
+            if (soloSince is { } since && now - since >= TimeSpan.FromMilliseconds(100))
+            {
+                StartRushStage(rushStage + 1);
+                return true;
+            }
+        }
+        if (!arrived)
         {
             rushArrivalSeen = null;
             return true;
@@ -116,6 +146,37 @@ internal sealed partial class BossSession
         rushArrivalSeen ??= now;
         if (now - rushArrivalSeen.Value >= RushConfirmation)
             StartRushStage(rushStage + 1);
+        return true;
+    }
+
+    // If the rush card was missed, only infer the first handoff from two
+    // distinct, consecutive arenas. Never scan all bosses inside a fight.
+    private bool RecoverRush(TimeSpan now, Func<BossId, Cue, bool> sees)
+    {
+        if (!IsInFight || Boss is not (BossId.Knight or BossId.Jevil) || leaveUntil != null)
+        {
+            recoverySince = null;
+            return false;
+        }
+        bool knight = Boss == BossId.Knight;
+        var sequence = knight ? KnightRush : BossRush;
+        if (!(knight ? recoverKnight : recoverBoss) || now < nextRecovery) return false;
+        nextRecovery = now + TimeSpan.FromMilliseconds(150);
+        bool changed = knight
+            ? sees(BossId.WeirdKnight, Cue.ArenaProof) && !sees(BossId.Knight, Cue.ArenaProof)
+            : sees(BossId.King, Cue.KingSpade);
+        if (!changed || !sees(BossId.Knight, Cue.ArenaHud))
+        {
+            recoverySince = null;
+            return false;
+        }
+        if (recoverySince is not { } previous || now - previous > TimeSpan.FromMilliseconds(500))
+        {
+            recoverySince = now;
+            return false;
+        }
+        rush = sequence;
+        StartRushStage(1);
         return true;
     }
 
@@ -141,6 +202,19 @@ internal sealed partial class BossSession
             return sees(boss, Cue.RushArrival) || sees(boss, Cue.CombatId) || sees(boss, Cue.Start);
         if (!sees(BossId.Knight, Cue.ArenaHud))
             return false;
+        // Within Knight Rush the party panel returns after solo KRIS. The player
+        // can replace the entire Kaizo backdrop. Prefer the small SUSIE panel
+        // plus the sprite, keeping the stock arena as a fallback for hidden panels.
+        if (IsKaizo(boss))
+        {
+            if (sees(BossId.WeirdKnight, Cue.ArenaProof)) return false;
+            return (sees(BossId.Knight, Cue.ArenaProof) || sees(boss, Cue.ArenaProof)) &&
+                sees(boss, Cue.CombatId);
+        }
+        if (boss == BossId.King && sees(boss, Cue.KingSpade))
+            return true;
+        if (boss == BossId.WeirdKnight && sees(boss, Cue.ArenaProof) && sees(boss, Cue.Start))
+            return true;
         // The rails identify Spamton even while the sprite is moving or flashing.
         if (boss == BossId.Spamton)
             return sees(boss, Cue.ArenaProof);
@@ -149,6 +223,7 @@ internal sealed partial class BossSession
 
     private void StartRushStage(int stage)
     {
+        soloSince = recoverySince = null;
         rushStage = stage;
         Boss = rush![stage];
         battle.Reset();

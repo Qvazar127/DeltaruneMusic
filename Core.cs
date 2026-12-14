@@ -1,6 +1,6 @@
 namespace DeltaruneMusic;
 
-internal enum Cue { Boss, Intro, IntroText, Start, FirstTurn, Spare, Refusal, DialogueClosed, Resume, FinalHit, End, Defeat, Menu, ArenaHud, CombatId, FinalImpact, MusicStop, FinaleStart, FinaleStop, FinaleFade, CardArt, EramBlackout, SpamtonBlackout, BattleFade, BattleBright, BattleDim, WeirdAura, ArenaProof, WeirdBlackout, PinkCurtain, CardScreen, TitanImpactWing, CustomBattleFade, UndertaleHud, PapyrusBones, BattleResume, IntermediateStart, LastPhaseStart, PlayerControls, TorielFace, Lobby, Party, Shop, ShopControls, FightOptions, FightList, CardTitle, SelectedTitle, LeavePrompt, ExitMosaic, ExitBlackout, PinkFirstScene, PinkSecondScene, PinkResetAttack, FightSetup, WeirdKnightMosaic, FightEntryMosaic, FightMusicPanel, BossRushCard, KnightRushCard, BossRushResult, KnightRushResult, RushArrival, CommonDefeat, AsrielFlashIntro, AsrielFlashReturn, AsrielFlashFull, AsrielFlashClear, ModifierEditor }
+internal enum Cue { Boss, Intro, IntroText, Start, FirstTurn, Spare, Refusal, DialogueClosed, Resume, FinalHit, End, Defeat, Menu, ArenaHud, CombatId, FinalImpact, MusicStop, FinaleStart, FinaleStop, FinaleFade, CardArt, EramBlackout, SpamtonBlackout, BattleFade, BattleBright, BattleDim, WeirdAura, ArenaProof, WeirdBlackout, PinkCurtain, CardScreen, TitanImpactWing, CustomBattleFade, UndertaleHud, PapyrusBones, BattleResume, IntermediateStart, LastPhaseStart, PlayerControls, TorielFace, Lobby, Party, Shop, ShopControls, FightOptions, FightList, CardTitle, SelectedTitle, LeavePrompt, ExitMosaic, ExitBlackout, PinkFirstScene, PinkSecondScene, PinkResetAttack, FightSetup, WeirdKnightMosaic, FightEntryMosaic, FightMusicPanel, BossRushCard, KnightRushCard, BossRushResult, KnightRushResult, RushArrival, CommonDefeat, AsrielFlashIntro, AsrielFlashReturn, AsrielFlashFull, AsrielFlashClear, ModifierEditor, SpamtonPortrait, OpeningHud, KingSpade }
 internal enum BattleState { Waiting, Selected, Intro, Playing, Spared, Finishing, FadingBattle, Finale, FadingFinale, FinaleDone, Retry, Intermediate, LastPhase }
 internal enum NavigationArea { None, Menu, Party, Shop }
 
@@ -22,7 +22,7 @@ internal sealed class Battle
 {
     private static readonly TimeSpan SelectionGrace = TimeSpan.FromSeconds(8);
     private TimeSpan lastSelection;
-    private bool refusedMercy;
+    private bool refusedMercy, mercyHandled;
     private bool finalTurn;
     private bool battleWasBright;
     private bool papyrusBonesSeen;
@@ -40,6 +40,7 @@ internal sealed class Battle
     public void Reset()
     {
         State = BattleState.Waiting;
+        mercyHandled = false;
         finalTurn = false;
         battleWasBright = false;
         ResetBones();
@@ -64,7 +65,6 @@ internal sealed class Battle
             State = BattleState.Playing;
     }
 
-
     public void AdvanceTime(TimeSpan now, bool cardVisible = false)
     {
         if (cardVisible && State == BattleState.Selected)
@@ -79,8 +79,10 @@ internal sealed class Battle
     }
 
     public void Observe(TimeSpan now, Func<Cue, bool> sees, bool allowRetry, bool simple = false,
-        TimeSpan? selectionGrace = null)
+        TimeSpan? selectionGrace = null, bool probeLight = true)
     {
+        if (State is BattleState.Waiting or BattleState.Selected or BattleState.Retry or BattleState.Intro)
+            mercyHandled = false;
         switch (State)
         {
             case BattleState.Waiting:
@@ -134,7 +136,7 @@ internal sealed class Battle
                 else if (sees(Cue.End))
                     State = simple && allowRetry ? BattleState.Retry : BattleState.Waiting;
                 else if ((State is BattleState.Playing or BattleState.Finale) &&
-                    HasPersisted(sees(Cue.WeirdBlackout), now, BlackoutConfirm, ref blackoutSince))
+                    probeLight && HasPersisted(sees(Cue.WeirdBlackout), now, BlackoutConfirm, ref blackoutSince))
                     State = BattleState.FadingFinale;
                 else if ((State is BattleState.Playing or BattleState.FadingBattle or BattleState.Finale or BattleState.Intermediate) && sees(Cue.LastPhaseStart))
                     State = BattleState.LastPhase;
@@ -150,18 +152,21 @@ internal sealed class Battle
                     State = BattleState.Finale;
                 else if (State == BattleState.Playing && ShouldFadeAfterBones(now, sees))
                     FadeAfterBones();
-                else if (State == BattleState.Playing && ShouldFadeBattle(now, sees))
+                else if (State == BattleState.Playing && probeLight && ShouldFadeBattle(now, sees))
                     State = BattleState.FadingBattle;
                 else if (State == BattleState.Playing && (sees(Cue.MusicStop) || ShouldFinish(sees)))
                     State = BattleState.Finishing;
-                else if (!simple && State == BattleState.Playing && sees(Cue.Spare))
+                else if (!simple && !mercyHandled && State == BattleState.Playing && sees(Cue.Spare))
                 {
                     refusedMercy = false;
                     dialogueClosedAt = null;
                     State = BattleState.Spared;
                 }
                 else if (State == BattleState.Spared && ShouldResume(now, sees))
+                {
+                    mercyHandled = true;
                     State = BattleState.Playing;
+                }
                 break;
 
             case BattleState.Retry:
@@ -297,7 +302,6 @@ internal sealed record Pattern(Region Region, int Width, int Height, byte[] Pixe
 {
     public const int MaxWidth = 160;
     public const int MaxHeight = 48;
-    public const double MinimumScore = 0.90;
 
     public bool Valid =>
         Region.Valid && (Threshold is null or (>= 0.70 and <= 1.0)) && Width is >= 8 and <= MaxWidth && Height is >= 4 and <= MaxHeight &&
@@ -328,34 +332,4 @@ internal sealed record Pattern(Region Region, int Width, int Height, byte[] Pixe
         }
         return sample.Length > 0 && squares - sum * sum / sample.Length >= 64 * sample.Length;
     }
-
-    public double Score(ReadOnlySpan<byte> sample)
-    {
-        double sumA = 0, sumB = 0, squareA = 0, squareB = 0, product = 0;
-        for (int i = 0; i < sample.Length; i++)
-        {
-            int a = Pixels[i], b = sample[i];
-            sumA += a;
-            sumB += b;
-            squareA += a * a;
-            squareB += b * b;
-            product += a * b;
-        }
-
-        double length = sample.Length;
-        double varianceB = squareB - sumB * sumB / length;
-        if (varianceB < 64 * length)
-            return 0;
-
-        double varianceA = squareA - sumA * sumA / length;
-        return (product - sumA * sumB / length) / Math.Sqrt(varianceA * varianceB);
-    }
 }
-
-
-
-
-
-
-
-

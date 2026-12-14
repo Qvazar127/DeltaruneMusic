@@ -20,13 +20,12 @@ public partial class MainWindow : Window
     private readonly RobloxWindow roblox = new();
     private readonly RobloxSessionLog robloxSession = new(Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Roblox", "logs"));
-    private readonly ScreenCapture capture = new();
-    private readonly DesktopDuplication duplication = new();
+    private readonly CaptureSource frameSource = new();
     private TrackPlayer track = new();
     private readonly BossSession battle = new();
     private readonly CaptureMetrics metrics = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
-    private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(67) };
+    private readonly FrameClock timer;
     private readonly DispatcherTimer sessionTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly Func<BossId, Cue, bool> match;
     private Settings settings = new();
@@ -42,12 +41,11 @@ public partial class MainWindow : Window
     private readonly Func<PixelBox, byte[]?> readPatch;
     private HwndSource? source;
     private IntPtr activeRoblox;
+    private bool followingRoblox;
     private uint activeRobloxProcess;
-    private IntPtr desktop;
+    private TaskCompletionSource<BitmapSource?>? pendingSnapshot;
     private TimeSpan captureTime;
-    private TimeSpan nextMenuCheck;
-    private static readonly TimeSpan IdleInterval = TimeSpan.FromMilliseconds(67);
-    private TimeSpan BattleInterval => TimeSpan.FromMilliseconds(Math.Ceiling(1000d / settings.ChecksPerSecond));
+
     private PixelBox bounds;
     private bool running;
     private bool preview;
@@ -64,6 +62,7 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        timer = new FrameClock(Dispatcher, () => Tick(null, EventArgs.Empty), frameSource);
         match = Match;
         readPatch = ReadPatch;
         InitializeComponent();
@@ -82,7 +81,6 @@ public partial class MainWindow : Window
         track.Error += OnTrackError;
 
         initialized = true;
-        timer.Tick += Tick;
         sessionTimer.Tick += CheckRobloxSession;
         RefreshCues();
         RefreshControls();
@@ -128,29 +126,38 @@ public partial class MainWindow : Window
         return IntPtr.Zero;
     }
 
-    private void CaptureFrame()
-    {
-        if (workingWithConfig || !Advanced.IsExpanded || calibrating || !roblox.TryGetActive(out _, out var frame))
-            return;
+    private static BitmapSource? ToSnapshot(byte[]? pixels, PixelBox area) =>
+        pixels == null ? null : BitmapSource.Create(area.Width, area.Height, 96, 96,
+            System.Windows.Media.PixelFormats.Bgr32, null, pixels, area.Width * 4);
 
-        IntPtr dc = Native.GetDC(IntPtr.Zero);
-        BitmapSource snapshot;
+    private async void CaptureFrame()
+    {
+        if (workingWithConfig || !Advanced.IsExpanded || calibrating || pendingSnapshot != null ||
+            !roblox.TryGetActive(out var window, out var frame)) return;
+
+        var request = pendingSnapshot = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int marker = Markers.SelectedIndex;
+        var boss = EditingBoss;
         try
         {
-            using var snapshotCapture = new ScreenCapture();
-            snapshot = snapshotCapture.Snapshot(dc, frame);
+            var mode = settings.Capture;
+            await CaptureBorder.RequestAsync(mode);
+            if (mode != settings.Capture || !roblox.TryGetActive(out var active, out var current) ||
+                active != window || current != frame) return;
+            UpdateToolsExclusion();
+            var snapshot = running && followingRoblox
+                ? await request.Task.WaitAsync(TimeSpan.FromSeconds(2))
+                : ToSnapshot(await Task.Run(() => CaptureSource.Snapshot(window, frame, mode)), frame);
+            if (!IsLoaded || workingWithConfig || calibrating || marker != Markers.SelectedIndex || boss != EditingBoss)
+                return;
+            if (snapshot == null) Notify("CaptureError");
+            else Calibrate(snapshot);
         }
-        catch (InvalidOperationException)
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or TimeoutException)
         {
-            Notify("CaptureError");
-            return;
+            if (IsLoaded) Notify("CaptureError");
         }
-        finally
-        {
-            if (dc != IntPtr.Zero)
-                Native.ReleaseDC(IntPtr.Zero, dc);
-        }
-        Calibrate(snapshot);
+        finally { pendingSnapshot = null; UpdateToolsExclusion(); }
     }
 
     private void OpenFrame(object sender, RoutedEventArgs e)
@@ -332,14 +339,83 @@ public partial class MainWindow : Window
         settingsChanged = true;
     }
 
-    private void ChangeFrequency(object sender, RoutedPropertyChangedEventArgs<double> e)
+    private string ModeName => settings.Mode switch
     {
-        if (!initialized || applyingUi)
-            return;
-        settings.ChecksPerSecond = (int)e.NewValue;
-        FrequencyValue.Text = settings.ChecksPerSecond.ToString();
+        ScanMode.Economy => L("Эконом", "Economy"),
+        ScanMode.Fast => L("Быстрый", "Fast"),
+        _ => L("Баланс", "Balanced")
+    };
+
+    private void RefreshMode()
+    {
+        ModePicker.ItemsSource = settings.English
+            ? new[] { "Economy", "Balanced", "Fast" }
+            : new[] { "Эконом", "Баланс", "Быстрый" };
+        ModePicker.SelectedIndex = (int)settings.Mode;
+        UpdateModeHint();
+        string autoMode = CaptureSource.Resolve(CaptureMode.Auto) == CaptureMode.Wgc ? "WGC" : "DXGI";
+        CapturePicker.ItemsSource = new[] { L("Авто", "Auto") + $" ({autoMode})", T("DesktopCapture"), T("WindowCapture") };
+        CapturePicker.SelectedIndex = (int)settings.Capture;
+        CapturePicker.ToolTip = L("Авто выбирает DXGI на Windows 10 и WGC на Windows 11. При сбое WGC в режиме авто используется DXGI. DXGI видит монитор, WGC — только окно игры.",
+            "Auto uses DXGI on Windows 10 and WGC on Windows 11. Auto falls back to DXGI if WGC fails. DXGI sees the monitor. WGC captures the game window only.");
+    }
+
+    private CaptureMode CurrentCapture => fallbackDxgi ? CaptureMode.Dxgi : CaptureSource.Resolve(settings.Capture);
+    private bool fallbackDxgi;
+
+    private void UpdateToolsExclusion() => toolsExclusion?.Set(
+        (running || pendingSnapshot != null) && CurrentCapture == CaptureMode.Dxgi);
+
+    private void ChangeCapture(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!initialized || applyingUi || CapturePicker.SelectedIndex < 0) return;
+        settings.Capture = (CaptureMode)CapturePicker.SelectedIndex;
+        fallbackDxgi = false;
+        timer.Detach();
+        ClearMetrics();
+        UpdateToolsExclusion();
+        if (running) _ = CaptureBorder.RequestAsync(settings.Capture);
+        SaveSettings();
+    }
+
+    private string CaptureDetails()
+    {
+        if (CurrentCapture == CaptureMode.Dxgi)
+        {
+            string mode = fallbackDxgi ? L("DXGI (резерв)", "DXGI (fallback)") : "DXGI";
+            if (toolsExclusion is not { Requested: true }) return mode;
+            return mode + (toolsExclusion.Applied
+                ? L(" · Диагностика исключена из захвата", " · Tools excluded from capture")
+                : L(" · Перемести диагностику за пределы игры", " · Move Tools outside the game") +
+                    (toolsExclusion.Error != 0 ? $" (Win32 {toolsExclusion.Error})" : ""));
+        }
+        return CaptureBorder.State switch
+        {
+            CaptureBorder.Permission.Allowed when frameSource.BorderRequested =>
+                L("WGC · Запрошен захват без рамки", "WGC · Borderless capture requested"),
+            CaptureBorder.Permission.Pending => L("WGC · Запрос разрешения", "WGC · Asking for permission"),
+            CaptureBorder.Permission.Denied => L("WGC · Windows запретила скрывать рамку", "WGC · Border removal denied"),
+            CaptureBorder.Permission.Unavailable => L("WGC · Разрешение на скрытие рамки недоступно", "WGC · Border permission unavailable"),
+            _ => CaptureBorder.Supported ? "WGC" : L("WGC · Системная рамка", "WGC · System border")
+        };
+    }
+
+    private void UpdateModeHint() => ModeHint.Text = settings.Mode switch
+    {
+        ScanMode.Economy => L("До 30 проверок/с. Снижает нагрузку.", "Up to 30 checks/s. Lower resource use."),
+        ScanMode.Fast => L("До 60 проверок/с. Повышенная нагрузка на ПК.",
+            "Up to 60 checks/s. Higher resource use."),
+        _ => L("До 60 проверок/с для коротких событий.", "Up to 60 checks/s for brief events.")
+    };
+
+    private void ChangeMode(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        if (!initialized || applyingUi || ModePicker.SelectedIndex < 0) return;
+        settings.Mode = battle.Mode = (ScanMode)ModePicker.SelectedIndex;
+        UpdateModeHint();
+        ClearMetrics();
         UpdateInterval();
-        settingsChanged = true;
+        SaveSettings();
     }
 
     private byte[]? ReadPatch(PixelBox box)
@@ -348,9 +424,11 @@ public partial class MainWindow : Window
         if (patchFound && lastPatch == box)
             return lastPixels;
 
-        var pixels = duplication.ReadGray(box);
+        long at = counters == null ? 0 : Stopwatch.GetTimestamp();
+        var pixels = frameSource.ReadGray(box);
         lastPatch = box;
-        lastPixels = pixels ?? capture.ReadGray(desktop, box);
+        lastPixels = pixels;
+        counters?.AddRead(box, at);
         patchFound = true;
         return lastPixels;
     }
@@ -386,7 +464,8 @@ public partial class MainWindow : Window
 
     private void CloseCapture()
     {
-        duplication.Close();
+        followingRoblox = false;
+        timer.Detach();
     }
 
     private void PreviewTrack(object sender, RoutedEventArgs e) => PreviewAudio(EditingTrack, navigation: false);
@@ -422,6 +501,9 @@ public partial class MainWindow : Window
 
         Notify("On");
         running = true;
+        fallbackDxgi = false;
+        UpdateToolsExclusion();
+        _ = CaptureBorder.RequestAsync(settings.Capture);
         UpdateInterval(idle: true);
         timer.Start();
         sessionTimer.Start();
@@ -432,6 +514,8 @@ public partial class MainWindow : Window
     private void StopRun()
     {
         running = preview = false;
+        fallbackDxgi = false;
+        UpdateToolsExclusion();
         timer.Stop();
         sessionTimer.Stop();
         robloxSession.Dispose();
@@ -450,8 +534,8 @@ public partial class MainWindow : Window
         audioState = BattleState.Waiting;
         navigationPlayback = NavigationArea.None;
         battle.Reset();
+        lastMatch = null;
         CloseCapture();
-        nextMenuCheck = TimeSpan.Zero;
         UpdateInterval(idle: true);
         ClearMetrics();
     }
@@ -535,51 +619,56 @@ public partial class MainWindow : Window
 
         if (robloxSession.OutsideExperience)
         {
+            CloseCapture();
+            UpdateInterval(idle: true);
+            ClearMetrics();
             ShowState("JoinWait");
             return;
         }
 
-        if (!focused)
+        // Only carry an existing Roblox session across a click on its pinned diagnostics.
+        // Opening Tools from another app must never start window recognition.
+        if (!focused && !(followingRoblox && toolsWindow is { IsActive: true, Topmost: true }))
         {
-            duplication.Close();
+            CloseCapture();
             WaitForRoblox("Switch");
             return;
         }
+        followingRoblox = true;
 
+        if (!timer.TryFrame(window, bounds, settings.Capture, out var frameStatus))
+        {
+            UpdateInterval();
+            return;
+        }
+        if (frameSource.Active != CurrentCapture)
+        {
+            fallbackDxgi = frameSource.Active == CaptureMode.Dxgi;
+            UpdateToolsExclusion();
+            ClearMetrics();
+            if (fallbackDxgi && toolsExclusion != null) return; // acquired before Tools was excluded
+        }
         long started = Stopwatch.GetTimestamp();
         captureTime = clock.Elapsed;
-        var frameStatus = duplication.Poll(window, bounds);
+        counters?.Capture(frameStatus, frameSource.Discarded, timer.AcquireMs, timer.Missed);
+        if (frameStatus == FrameStatus.Unavailable)
+        {
+            WaitForRoblox("FrameWait");
+            return;
+        }
         if (frameStatus == FrameStatus.Unchanged)
             battle.AdvanceTime(captureTime);
         else
         {
-            desktop = focused && frameStatus == FrameStatus.Unavailable
-                ? Native.GetDC(IntPtr.Zero) : IntPtr.Zero;
-            try
-            {
-                if (frameStatus != FrameStatus.Ready && desktop == IntPtr.Zero)
-                {
-                    WaitForRoblox("FrameWait");
-                    return;
-                }
-                patchFound = false;
-                frameMatches.Clear();
-                battle.Observe(captureTime, match);
-            }
-            finally
-            {
-
-                if (desktop != IntPtr.Zero)
-                    Native.ReleaseDC(IntPtr.Zero, desktop);
-                desktop = IntPtr.Zero;
-            }
-
-            if (metrics.Record(started) is { } measurement)
-            {
-                Performance.Text = T(frameStatus == FrameStatus.Ready ? "Dxgi" : "Desktop") +
-                    " · " + F("Stats", measurement.Rate, measurement.Latency);
-            }
+            if (pendingSnapshot is { Task.IsCompleted: false } request)
+                request.TrySetResult(ToSnapshot(frameSource.ReadColor(bounds), bounds));
+            patchFound = false;
+            frameMatches.Clear();
+            counters?.Frame();
+            battle.Observe(captureTime, match);
         }
+        if (metrics.Record(started, frameStatus == FrameStatus.Ready))
+            Performance.Text = T(CurrentCapture == CaptureMode.Wgc ? "WindowCapture" : "DesktopCapture") + " · " + F("Stats", metrics.Rate, metrics.P95);
 
         UpdateInterval();
         UpdatePlayback();
@@ -648,13 +737,18 @@ public partial class MainWindow : Window
                 ShowState("IntroState", boss);
                 break;
             case BattleState.Selected:
+                // Leaving a fight can select the very same file. LoadTrack then reuses
+                // the decoder, so stop the old playback explicitly on that edge.
+                if (phaseChanged && navigationPlayback == NavigationArea.None)
+                    track.Stop();
                 if (!PlayNavigationAudio() && navigationPlayback == NavigationArea.None)
                 {
                     if (preparedBattleTrack is not null)
                         StartPreparedBattleTrack(boss, MusicPhase.One, restart: false);
                     EnsureTrack(boss);
                 }
-                ShowState("SelectedState", boss);
+                if (battle.Area == NavigationArea.None)
+                    ShowState("SelectedState", boss);
                 break;
             case BattleState.Retry:
                 track.Stop();
@@ -679,15 +773,12 @@ public partial class MainWindow : Window
 
     private void UpdateInterval(bool idle = false)
     {
-        var interval = BattleInterval;
-        if ((idle || battle.State is BattleState.Waiting or BattleState.Retry) && interval < IdleInterval)
-            interval = IdleInterval;
-        if (timer.Interval != interval)
-            timer.Interval = interval;
+        timer.Rate = idle ? 15 : battle.CaptureRate;
     }
 
     private void ClearMetrics()
     {
+        if (counters != null && metrics.PollRate > 0) counters = new();
         metrics.Reset();
         if (Performance.Text.Length > 0)
             Performance.Text = "";
@@ -704,14 +795,9 @@ public partial class MainWindow : Window
         if (!profile.Has(cue))
             return frameMatches[key] = false;
 
-        if (cue == Cue.Menu)
-        {
-            if (captureTime < nextMenuCheck)
-                return false;
-            nextMenuCheck = captureTime + IdleInterval;
-        }
-
+        long at = counters == null ? 0 : Stopwatch.GetTimestamp();
         matched = profile.Match(cue, bounds, readPatch);
+        counters?.AddCheck(boss, cue, at);
         if (matched && diagnosticView != null)
             lastMatch = (boss, cue, clock.Elapsed);
         return frameMatches[key] = matched;
@@ -732,7 +818,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
-        timer.Stop();
+        timer.Dispose();
         sessionTimer.Stop();
         robloxSession.Dispose();
         if (source is not null)
@@ -746,24 +832,10 @@ public partial class MainWindow : Window
         ReleaseMenuFade();
         ReleasePreparedBattleTrack();
         track.Dispose();
-        capture.Dispose();
-        duplication.Dispose();
+
         if (settingsChanged)
             SaveSettings();
         tray?.Dispose();
         base.OnClosed(e);
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-

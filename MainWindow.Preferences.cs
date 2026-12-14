@@ -32,9 +32,8 @@ public partial class MainWindow
         applyingUi = true;
         VolumeSlider.Value = Math.Round(settings.Volume * 100);
         VolumeValue.Text = $"{VolumeSlider.Value:F0}%";
-        FrequencySlider.Maximum = Settings.MaxChecksPerSecond;
-        FrequencySlider.Value = settings.ChecksPerSecond;
-        FrequencyValue.Text = settings.ChecksPerSecond.ToString(CultureInfo.InvariantCulture);
+        battle.Mode = settings.Mode;
+        RefreshMode();
         applyingUi = false;
         track.Volume = settings.Volume;
         battle.PauseAfterPapyrusBones = settings.PauseAfterPapyrusBones;
@@ -71,12 +70,13 @@ public partial class MainWindow
         foreach (string key in UiText.Keys)
             Resources[key] = T(key);
         ApplyTheme();
-        ToolsButton.Content = L("Сервис", "Tools");
+        ToolsButton.Content = L("Диагностика", "Tools");
         CancelConfig.Content = L("Отмена", "Cancel");
-        Title = T("WindowTitle") + " 1.0";
+        Title = T("WindowTitle") + " v" + App.VersionText;
 
         RefreshBossPicker(selection);
         applyingUi = true;
+        RefreshMode();
         LanguagePicker.ItemsSource = new[] { "Русский", "English" };
         LanguagePicker.SelectedIndex = settings.English ? 1 : 0;
         ThemePicker.ItemsSource = new[] { T("Dark"), T("Light") };
@@ -119,8 +119,11 @@ public partial class MainWindow
         if (!initialized || applyingUi || LanguagePicker.SelectedIndex < 0)
             return;
         settings.English = LanguagePicker.SelectedIndex == 1;
+        bool reopen = toolsWindow != null;
+        toolsWindow?.Close();
         ApplyPresentation();
         SaveSettings();
+        if (reopen) ShowTools(this, new RoutedEventArgs());
     }
 
     private void SelectTheme(object sender, SelectionChangedEventArgs e)
@@ -128,10 +131,10 @@ public partial class MainWindow
         if (!initialized || applyingUi || ThemePicker.SelectedIndex < 0)
             return;
         settings.LightTheme = ThemePicker.SelectedIndex == 1;
+        bool reopen = toolsWindow != null;
+        toolsWindow?.Close();
         ApplyTheme();
-        ToolsButton.Content = L("Сервис", "Tools");
-        CancelConfig.Content = L("Отмена", "Cancel");
-        Title = T("WindowTitle") + " 1.0";
+        if (reopen) ShowTools(this, new RoutedEventArgs());
         SaveSettings();
     }
 
@@ -275,6 +278,9 @@ public partial class MainWindow
             if (!result.IncludesAudio)
                 imported.RestoreLocalTracks(settings);
             imported.English = settings.English;
+            imported.Mode = settings.Mode;
+            imported.Capture = settings.Capture;
+            imported.PinDiagnostics = settings.PinDiagnostics;
             imported.LightTheme = settings.LightTheme;
             imported.TrayOnMinimize = settings.TrayOnMinimize;
             imported.CheckReleases = settings.CheckReleases;
@@ -307,6 +313,7 @@ public partial class MainWindow
     private void SetConfigBusy(bool busy)
     {
         workingWithConfig = busy;
+        if (toolsWindow != null) toolsWindow.IsEnabled = !busy;
         Editor.IsEnabled = ToolsButton.IsEnabled = ThemePicker.IsEnabled = LanguagePicker.IsEnabled = !busy;
         RunButton.Visibility = busy ? Visibility.Collapsed : Visibility.Visible;
         CancelConfig.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
@@ -336,4 +343,3 @@ public partial class MainWindow
             Notify("ConfigError", ex.Message);
     }
 }
-

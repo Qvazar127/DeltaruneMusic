@@ -5,6 +5,11 @@ namespace DeltaruneMusic;
 
 public partial class App : Application
 {
+    internal static Version CurrentVersion { get; } = typeof(App).Assembly.GetName().Version!;
+    internal static string VersionText { get; } = CurrentVersion.ToString(
+        CurrentVersion.Revision > 0 ? 4 : CurrentVersion.Build > 0 ? 3 : 2);
+    internal static string ProductTitle => $"DeltaruneMusic v{VersionText}";
+
     private EventWaitHandle? show;
     private RegisteredWaitHandle? registration;
     private static readonly object LogLock = new();

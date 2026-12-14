@@ -1,103 +1,183 @@
 # DELTARUNE Fight Music Player
 
-Automatic music player for DELTARUNE Fight on Roblox. Windows x64 · C# / WPF · English and Russian.
-
-DeltaruneMusic 1.0 распознаёт босса и фазу боя по фрагментам экрана Roblox и воспроизводит локальные треки. Музыка в поставку не входит. Это независимый фанатский проект.
-
-## Запуск
-
-1. Выбери архив для Windows x64. Автономная версия включает среду выполнения. Для компактной версии нужна [.NET 8 Desktop Runtime x64](https://dotnet.microsoft.com/download/dotnet/8.0).
-2. Распакуй архив полностью и запусти `DeltaruneMusic.exe`. Выбери босса и назначь трек либо загрузи свой конфиг.
-3. Включи автоплеер и переключись в Roblox. По умолчанию F6 переключает автоплеер, Ctrl+F7 сохраняет образец в режиме настройки.
-
-![Главное окно на русском языке](docs/ru.png)
-
-## Сервис
-
-Открой **Сервис**, чтобы включить сворачивание в трей, проверить доступность файлов, посмотреть размеры кэша и импортированной музыки или удалить неиспользуемый OGG-кэш. Вручную назначенные треки сохраняются. Повторный запуск возвращает уже открытое окно.
-
-Диагностика обновляется только при открытой панели. Перед отправкой отчёта проверь название трека и пользовательских профилей. Во время импорта редактирование блокируется. Кнопка отмены показывает объём обработанной музыки в МиБ. Для временных файлов оставь место под все распакованные треки.
-
-## Данные и сеть
-
-Настройки, импортированная музыка, кэш и локальный журнал ошибок находятся в `%LOCALAPPDATA%\DeltaruneMusic`. Программа читает участки экрана и локальный журнал Roblox для определения выхода из игры. Кадры и диагностические отчёты автоматически не отправляются.
-
-Проверка обновлений при запуске обращается к GitHub Releases по адресу `Qvazar127/DeltaruneMusic`. В **Сервисе** можно отключить её или проверить вручную. Для приватного репозитория и до первого публичного релиза анонимной проверки нет. Метки стабильных релизов должны выглядеть как `v1.0` или `v1.1.0`. Открытие страницы новой версии требует подтверждения. Программа не устанавливает обновления сама.
-
-## Сборка из исходников
-
-На Windows установи .NET 8 SDK и выполни в папке проекта одну из команд. Для первого восстановления зависимостей нужен доступ к NuGet.
-
-```powershell
-dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained false -o artifacts/compact
-dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained true -o artifacts/standalone
-```
-
-При распространении приложи [лицензию NAudio](NAudio-LICENSE.txt) и [лицензию NVorbis](NVorbis-LICENSE.txt). Эти документы относятся к зависимостям. Лицензия на сам проект пока не выбрана.
-
-## Boss Rush, Knight Rush и OGG
-
-В обоих рашах автоплеер использует треки обычных профилей боссов. Звук следующего этапа загружается заранее. Этап без назначенной музыки проходит в тишине.
-
-В списке аудиофайлов можно выбрать моно- или стереотрек OGG Vorbis. Первые 8 секунд назначенных OGG готовятся в фоновом режиме и сохраняются в локальный кэш. Воспроизведение продолжается из исходного файла. При превышении 256 МиБ программа удаляет старые записи кэша от треков, которые больше не назначены. Кэш назначенных треков сохраняется.
-
-## Производительность
-
-Программа сравнивает пиксели группами и ускоряет сглаживание на процессорах с SSE4.1. На остальных процессорах автоматически используется совместимый алгоритм. При поиске арены и карточек программа заранее исключает боссов без назначенных треков. Преобразование кадров на процессорах с AVX2 обрабатывает больше пикселей за один шаг.
-
-Захват быстрее переводит кадры в оттенки серого. Распознавание готовит образцы по мере использования и повторно использует результат уже проверенных участков. Подготовленные OGG начинают декодировать продолжение при воспроизведении кэша. Карточку Тенны автоплеер распознаёт и в уменьшенном окне, чтобы открыть трек к началу боя.
-
-## Горячие клавиши и музыка меню
-
-- F6 включает и выключает автоплеер. Чтобы назначить другое сочетание, нажми на текущую клавишу в блоке «Настройки».
-- Ctrl+F7 снимает кадр Roblox для выбранного события, пока открыта ручная настройка. Сочетание для снимка можно изменить кнопкой рядом с «Мои кадры». Кадр с диска загружается через «Добавить кадр».
-- В блоке «Музыка меню» выбери треки отдельно для главного меню и выбора боя, парти и магазина. При смене трека между меню, парти и магазином громкость старого трека плавно уменьшается, а нового увеличивается за 0,25 секунды. Если отдельный трек не выбран, трек меню продолжает играть с того же места. После выхода из боя карточка остаётся без музыки. При входе на карточку с экрана выбора музыка меню продолжает играть, в том числе в редакторе модификаторов. При входе в бой она затихает за полсекунды. Назначения сохраняются в конфиге.
-- У Азриэля опция «Отключить прерывание трека» оставляет трек первой фазы до окончания боя.
-- Для своего босса «Мои кадры» показывает сохранённые образцы выбранного события и позволяет удалить один кадр. Кнопка «Удалить» рядом с названием раздела удаляет профиль.
-
-## Свой босс
-
-1. В списке музыки выбери «Добавить своего босса/врага». Введи название и добавь столько фаз, сколько нужно. У каждой фазы может быть своё название и аудиофайл. Пустой слот использует трек первой фазы.
-2. Сохрани профиль. Ручная настройка откроется автоматически. Выбирай события в списке, а подсказка под ним покажет, какой фрагмент нужно выделить.
-3. Обязательные образцы — название на карточке выбора, первый кадр для старта каждой фазы и заголовок экрана результатов. Для каждого события можно добавить несколько вариантов.
-4. Кадр GAME OVER из Deltarune уже встроен. Если экран поражения отличается, добавь свой кадр. Для каждой фазы можно настроить затухание на полсекунды.
-
-Чтобы добавить образец, выбери событие и открой снимок Roblox с диска. Также можно нажать Ctrl+F7 в Roblox на нужном кадре. Для настройки уже созданного профиля выбери его и нажми «Изменить».
-
-## Конфиги
-
-Лимит музыки в распакованном виде составляет 4 ГиБ на конфиг, а лимит profiles.json — 32 МиБ. При загрузке проверяются расширения и заголовки MP3, WAV, WMA, M4A и OGG. Повторный импорт использует уже сохранённый файл с тем же именем и SHA-256. Временной папке при импорте нужно место для всей распакованной музыки. Файлы, импортированные старыми версиями, сохраняются.
-
-Новые файлы имеют расширение `.deltacfg`. Загрузка поддерживает и прежнее `.deltaruneconfig`. Чтобы сохранить настройки, профили и образцы без музыки, сними галочку «Сохранять аудиофайлы». При импорте такого конфига программа оставляет локальные треки для совпавших профилей. Перед импортом записывается резервная копия прежних настроек.
-
-## Рыцарь · Weird Route
-
-Музыка останавливается при переходе к результатам. Снаряды, на мгновение перекрывающие шкалу TP, больше не вызывают остановку.
-
-## Азриэль
-
-Музыка фазы 2.5 продолжает играть во время сцен с потерянными душами и на вспышке после спасения шестой души. Трек фазы 3 подготавливается во время последнего перехода и запускается, когда белая вспышка полностью уходит. Последняя фаза использует назначение «Фаза 3».
-
-## Папирус
-
-Затухание начинается после ухода последних синих костей из узкой рамки атаки. На ходе игрока трек продолжается с места паузы. Опция «Отключить прерывание трека» даёт непрерывное воспроизведение.
+[English](#english) · [Русский](#русский) · Windows 10/11 x64
 
 ## English
 
-Extract the full Windows x64 archive and run `DeltaruneMusic.exe`. The compact build requires .NET 8 Desktop Runtime x64. The standalone package includes the runtime. Assign your own local tracks, enable autoplay and switch to Roblox. No music is bundled.
+DeltaruneMusic plays your own music during boss fights in **DELTARUNE Fight** on Roblox. Pick a song for Sans, for example, and you’ll still hear the birds during his opening dialogue. Your track kicks in after his first attack. When he offers mercy, the music pauses.
 
-**Tools** shows recognition diagnostics, missing tracks and storage usage. It also controls minimize-to-tray and optional startup checks for public releases on GitHub. Checks do not install anything. No game frames or reports are uploaded automatically.
+This is a fan project. **You’ll need your own audio files.** The player supports MP3, WAV, M4A, WMA and OGG Vorbis.
 
-![English light theme](docs/en.png)
+### Try it with one boss
 
-Profiles support up to 4 GiB of unpacked audio and 32 MiB of settings. Reimporting the same profile reuses files with identical names and SHA-256 hashes. Allow temporary space for all unpacked tracks.
+1. Pick the **standalone** ZIP from [Releases](https://github.com/Qvazar127/DeltaruneMusic/releases) if you’re unsure which one to use. The smaller **compact** build needs the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0).
+2. Extract the whole archive and run `DeltaruneMusic.exe`.
+3. Under **Music**, pick a boss and click **Choose track**. Click **Preview** to check the volume.
+4. Click **Start autoplay** or press **F6**, switch to Roblox and start the fight.
 
-Boss Rush and Knight Rush use tracks assigned to the individual bosses. Playback starts from a local eight-second PCM cache and continues from the original Ogg file. Above 256 MiB, the app removes the oldest unused entries and keeps entries for assigned tracks. Asriel's phase 3 starts when the final flash clears. Menu music continues while editing modifiers and fades over half a second when a fight begins. When opening or leaving Party or Shop, different tracks crossfade over 250 ms. Sections using the same file keep playing without interruption. Custom bosses recognize the standard Deltarune GAME OVER screen by default.
+The boss list is where you assign songs. Once you’ve set them up, you can leave the player alone and pick your next fight in Roblox. All 24 built-in profiles come with recognition samples.
 
-Choose **Add a custom boss or enemy** in the music list. Name the profile, configure its phases, and assign tracks. After saving, add the required card, phase-start, and results samples. The recognition pane explains where to capture each sample.
+![The Music panel, capture settings and menu tracks in the English interface](docs/en.png)
 
-The **Include audio files** option controls whether a `.deltacfg` embeds media. Frames-only imports keep the local tracks for matching profiles. Older `.deltaruneconfig` files can still be opened.
+### When does the music change?
 
+- **Boss Rush and Knight Rush** use the tracks you picked for each boss. You can give Kaizo Side A and Side B different songs. A stage with no assigned track stays quiet.
+- **Menu music** keeps playing while you browse fights or edit modifiers. Leave **Party** and **Shop** empty to keep the same song going. Give them their own tracks for a short crossfade.
+- **Papyrus** pauses your track after the last blue bone and resumes it on your turn. Turn on **Disable track interruption** to play straight through.
+- **Spamton NEO and Titan** each have two music slots. If you only fill the first one, the second phase uses that song too. Weird Route Spamton can also use your regular Spamton track.
+- **Asriel** has four slots. If you want *Save the World* during the Lost Souls and *His Theme* after the final flash, put them in **Phase 2.5** and **Phase 3**. Empty Phase 2 and 3 slots fall back to 2.5, then 1. **Disable track interruption** keeps Phase 1 playing for the whole fight.
 
-Autoplay defaults to **F6** and can be rebound in Settings. Use **Ctrl+F7** to capture recognition samples, or click the shortcut next to **My samples** to rebind it. If a default shortcut is busy, the app tries alternates. The **Menu music** card assigns separate audio to the main menu and fight selection, Party, and Shop. Party and Shop use the menu track when their own track is unspecified. Asriel's interruption option keeps the phase 1 track playing through the fight.
+### Share a setup
 
+**Save config** puts your boss profiles, track choices and custom samples into a single `.deltacfg` file. Leave **Include audio files** checked if you’re moving your music to another PC. Uncheck it to share just the profiles and samples.
+
+**Load config** also opens older `.deltaruneconfig` files. If the config has no audio, the player keeps your local songs for matching profiles. It backs up your previous settings before importing.
+
+### Add a boss
+
+Choose **Add a custom boss or enemy** in the music list. Name the boss, add any phases and pick the tracks. When you save, **Custom recognition samples** opens.
+
+Select an event, then press **Ctrl+F7** in Roblox or use **Add sample** to open a screenshot. Select a small area you can easily recognize.
+
+| Event | What to select |
+| --- | --- |
+| Boss selection | The full name on the fight card |
+| Start of each phase | A distinctive sprite or line that appears when the song should start |
+| End of the fight | The boss name on the results screen |
+
+The standard DELTARUNE **GAME OVER** screen is already covered. If a fight looks different, you can add more samples for the same event. Use **My samples** to review or remove them.
+
+### If something sounds off
+
+**No music?** Open **Tools** to see which boss and phase the player detected. Check **Storage** for missing files, especially if you’ve moved a song. If F6 is busy, check the shortcut shown in **Settings**. Click it to change it.
+
+**Yellow border around Roblox?** Choose **Settings → Capture → Monitor (DXGI)**. Keep the game on one monitor and move any windows covering it. If you prefer to capture only the game window, choose **Roblox only (WGC)**.
+
+**Missed a quick transition?** Start with **Balanced**. Try **Fast** for more frequent checks, or **Economy** to reduce CPU use. **Checks/s** counts frames the player analyzed. Roblox has its own FPS counter.
+
+<details>
+<summary>How capture works, what gets saved and how to check for updates</summary>
+
+**Auto** uses DXGI on Windows 10 and WGC on Windows 11. If WGC can’t start, Auto can switch to DXGI. Choosing WGC explicitly keeps capture limited to the Roblox window. Windows 11 may ask for permission to hide the border. If permission is denied, capture still works with the border visible.
+
+DXGI captures the monitor containing Roblox. The player reads small regions inside the game window to identify the fight. On supported systems it asks Windows to exclude **Tools** from capture, so the panel may also disappear from recordings. If exclusion fails, move the panel away from the game.
+
+**Tools → Mini** and **Always on top** let you follow a fight. **Polls/s** counts requests for frames. **P95** shows how long 95% of frame checks took, excluding the wait for a frame and audio startup. [Check rates by event](docs/trigger-rates.md) and the [searchable table](docs/trigger-rates.html) are in Russian.
+
+Settings, imported music, the OGG cache and error logs live in `%LOCALAPPDATA%\DeltaruneMusic`. The player reads the local Roblox log to detect when you leave the game. It doesn’t upload frames or diagnostic reports. If you share a report, check it for filenames and custom boss names first.
+
+The player caches the first eight seconds of assigned OGG tracks. Above 256 MiB it removes the oldest unused entries first. Songs still assigned to a profile keep their cache. A config can contain up to 4 GiB of unpacked audio and 32 MiB of settings. Leave enough free space to unpack the tracks.
+
+**Tools → Updates → Check now** looks for the latest public release on GitHub. You can turn off **Check at startup**. If a newer version is available, you’ll see up to four changes and a link to the release. You choose when to download it.
+
+</details>
+
+<details>
+<summary>Build from source</summary>
+
+Install the .NET 8 SDK on Windows. Open PowerShell in the folder containing `DeltaruneMusic.csproj` and run the command for the build you want. The first build downloads dependencies from NuGet.
+
+```powershell
+# Compact
+dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained false -o artifacts/compact
+
+# Standalone
+dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained true -o artifacts/standalone
+```
+
+Include the [NAudio](NAudio-LICENSE.txt) and [NVorbis](NVorbis-LICENSE.txt) licenses when distributing a build. The updater reads the GitHub **tag** (for example, `v1.1`). The release title can be anything. [Release guide and changelog template in Russian](RELEASING.md).
+
+</details>
+
+---
+
+## Русский
+
+DeltaruneMusic включает твою музыку в боях в **DELTARUNE Fight** на Roblox. Например, если назначить Сансу «Мегалованию», в начале боя по-прежнему будет слышно птиц. Трек заиграет после первой атаки, а когда Санс предложит пощаду, плеер поставит музыку на паузу.
+
+Это фанатский проект. **Музыки в архиве нет.** Подойдут твои файлы в форматах MP3, WAV, M4A, WMA и OGG Vorbis.
+
+### Попробуй на одном боссе
+
+1. Если сомневаешься, какой архив скачать из [Releases](https://github.com/Qvazar127/DeltaruneMusic/releases), бери **standalone**. В нём уже есть всё для запуска. Архив **compact** меньше, но для него понадобится [.NET 8 Desktop Runtime для Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0).
+2. Распакуй архив целиком и запусти `DeltaruneMusic.exe`.
+3. В разделе **Музыка** выбери босса и нажми **Выбрать трек**. Чтобы проверить громкость, нажми **Прослушать**.
+4. Нажми **Включить автоплеер** или **F6**, переключись в Roblox и начни бой.
+
+Список боссов в плеере нужен для настройки музыки. Когда назначишь треки, можешь выбирать бои прямо в игре. Для всех 24 встроенных профилей кадры уже подобраны.
+
+![Главное окно плеера с выбором босса, трека и музыки меню](docs/ru.png)
+
+### Когда меняется музыка
+
+- **Boss Rush и Knight Rush** используют те же треки, что и отдельные бои. Для Кайзо A и B можно выбрать разные песни. Если у босса нет трека, его этап пройдёт в тишине.
+- **Музыка меню** продолжает играть, пока ты выбираешь бой или меняешь модификаторы. Если хочешь слышать ту же песню в парти и магазине, оставь их пустыми. Если назначишь разные треки, плеер плавно переключится между ними.
+- **Папирус** ставит музыку на паузу после последней синей кости. В начале твоего хода трек продолжается с того же места. Если хочешь слушать без паузы, отметь **Отключить прерывание трека**.
+- У **Спамтона NEO и Титана** по два слота для музыки. Если заполнить только первый, во второй фазе заиграет тот же трек. Если у Спамтона на Weird Route нет своей музыки, плеер возьмёт трек обычного Спамтона.
+- Для **Азриэля** поставь *Save the World* на **фазу 2.5**, а *His Theme* на **фазу 3**. Тогда во время спасения душ будет играть первая песня, а после финальной вспышки начнётся вторая. Если для фазы 2 или 3 трек не выбран, плеер возьмёт его из фазы 2.5, а если и там пусто, из фазы 1. Опция **Отключить прерывание трека** оставит музыку первой фазы до конца боя.
+
+### Как поделиться настройками
+
+Нажми **Сохранить конфиг**, чтобы собрать профили, кадры и музыку в один файл `.deltacfg`. Если переносишь всё на другой компьютер, оставь галочку **Сохранять аудиофайлы**. Если хочешь отправить другу только профили и кадры, сними её.
+
+Кнопка **Загрузить конфиг** открывает и старые файлы `.deltaruneconfig`. Если в конфиге нет музыки, у совпадающих профилей останутся твои треки. Перед загрузкой плеер сохранит резервную копию прежних настроек.
+
+### Как добавить своего босса
+
+В списке боссов выбери **Добавить своего босса/врага**. Введи имя, добавь фазы и назначь музыку. После сохранения откроется **Ручная настройка кадров**.
+
+Выбери событие и нажми **Ctrl+F7** в Roblox в нужный момент. Если у тебя уже есть скриншот, нажми **Добавить кадр**. На снимке выдели небольшой фрагмент, по которому плеер узнает событие.
+
+| Событие | Что выделить |
+| --- | --- |
+| Выбор босса | Полное имя на карточке боя |
+| Начало каждой фазы | Самого босса или характерную реплику в тот момент, когда должна заиграть музыка |
+| Конец боя | Имя босса на экране результатов |
+
+Обычный экран **GAME OVER** из DELTARUNE уже добавлен. Если у босса он другой, добавь свой вариант. У одного события может быть несколько образцов. Посмотреть и удалить их можно в разделе **Мои кадры**.
+
+### Если что-то пошло не так
+
+**Музыки нет?** Открой **Диагностику** и посмотри, какого босса и какую фазу видит плеер. Если переносил музыку в другую папку, загляни в **Хранилище**. Там видно, какие файлы плеер не нашёл. Если F6 не срабатывает, проверь клавишу в **Настройках**. Нажми на неё, чтобы назначить другую.
+
+**Вокруг Roblox жёлтая рамка?** Выбери **Настройки → Захват → Монитор (DXGI)**. Держи игру на одном мониторе и не перекрывай её другими окнами. Если хочешь захватывать только окно игры, выбери **Только Roblox (WGC)**.
+
+**Плеер пропустил смену фазы?** Начни с режима **Баланс**. В режиме **Быстрый** плеер чаще проверяет кадры, а в режиме **Эконом** меньше нагружает процессор. Показатель **Кадров/с** в диагностике относится к работе плеера. У Roblox свой счётчик FPS.
+
+<details>
+<summary>Захват, диагностика, хранение файлов и обновления</summary>
+
+В режиме **Авто** плеер использует DXGI на Windows 10 и WGC на Windows 11. Если WGC не удаётся запустить, плеер может перейти на DXGI. Если вручную выбрать WGC, захват останется в пределах окна Roblox. Windows 11 может спросить разрешение скрыть рамку. При отказе захват продолжит работать с рамкой.
+
+DXGI получает изображение монитора, на котором открыт Roblox. Для распознавания плеер считывает небольшие участки в пределах игры. Если Windows поддерживает исключение окон из захвата, плеер просит её скрыть **Диагностику**. Поэтому панель иногда не видна и на видеозаписях. Если исключить её не удалось, сдвинь панель за пределы игры.
+
+Чтобы следить за распознаванием во время боя, включи **Поверх окон** и нажми **Мини**. **Опрос/с** показывает, сколько раз плеер запросил кадр. **P95** показывает время, за которое успели завершиться 95% проверок. Ожидание кадра и запуск звука сюда не входят. Подробнее в [таблице частот](docs/trigger-rates.md) и [таблице с поиском](docs/trigger-rates.html).
+
+![Окно диагностики с показателями распознавания и настройками хранилища](docs/tools.png)
+
+Настройки, импортированная музыка, кэш OGG и журнал ошибок хранятся в `%LOCALAPPDATA%\DeltaruneMusic`. По локальному журналу Roblox плеер узнаёт, когда ты выходишь из игры. Кадры и отчёты он никуда не отправляет. Если собираешься поделиться отчётом, сначала проверь, какие имена файлов и названия профилей в нём видны.
+
+Чтобы музыка быстрее начиналась, плеер сохраняет в кэш первые восемь секунд назначенных OGG. Когда кэш превышает 256 МиБ, плеер удаляет самые старые записи из тех, которыми ты уже не пользуешься. Кэш назначенных треков остаётся. В одном конфиге может быть до 4 ГиБ распакованной музыки и до 32 МиБ настроек. Перед импортом проверь, хватит ли места для распаковки.
+
+Чтобы проверить обновления вручную, открой **Диагностика → Обновления → Проверить сейчас**. Там же можно отключить проверку при запуске. Если на GitHub вышла новая публичная версия, плеер покажет до четырёх изменений и ссылку на релиз. Ты сам решаешь, когда его скачать.
+
+</details>
+
+<details>
+<summary>Сборка из исходников</summary>
+
+Установи .NET 8 SDK для Windows. Открой PowerShell в папке с `DeltaruneMusic.csproj` и выполни одну из команд. При первой сборке понадобится доступ к NuGet.
+
+```powershell
+# Компактная версия
+dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained false -o artifacts/compact
+
+# Автономная версия
+dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained true -o artifacts/standalone
+```
+
+К сборке для распространения приложи лицензии [NAudio](NAudio-LICENSE.txt) и [NVorbis](NVorbis-LICENSE.txt). Плеер берёт номер версии из **тега** на GitHub, например `v1.1`. Заголовок релиза можно написать как угодно. [Как выпустить обновление и заполнить список изменений](RELEASING.md).
+
+</details>
+
+[↑ English](#english)

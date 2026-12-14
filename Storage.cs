@@ -5,18 +5,21 @@ using System.Text.Json.Serialization;
 
 namespace DeltaruneMusic;
 
+internal enum CaptureMode { Auto, Dxgi, Wgc }
+
 internal sealed class Settings
 {
     // Keep the original Sans keys so older saves carry over without a conversion step.
     public string? Track { get; set; }
     public double Volume { get; set; } = 0.65;
-    public const int MaxChecksPerSecond = 60;
-    public int ChecksPerSecond { get; set; } = MaxChecksPerSecond;
+    public CaptureMode Capture { get; set; } = CaptureMode.Auto;
+    public ScanMode Mode { get; set; } = ScanMode.Balanced;
     public bool PauseAfterPapyrusBones { get; set; } = true;
     public bool KeepAsrielTrack { get; set; }
     public HotkeyGesture AutoplayHotkey { get; set; } = HotkeyGesture.DefaultAutoplay;
     public HotkeyGesture CaptureHotkey { get; set; } = HotkeyGesture.DefaultCapture;
     public bool AutoplayHotkeyMigrated { get; set; }
+    public bool PinDiagnostics { get; set; } = true;
     public bool TrayOnMinimize { get; set; }
     public bool CheckReleases { get; set; } = true;
     public string? ReleaseRepository { get; set; } = "Qvazar127/DeltaruneMusic";
@@ -112,7 +115,6 @@ internal sealed class Settings
         return boss == BossId.WeirdSpamton && string.IsNullOrWhiteSpace(file) ? GetTrack(BossId.Spamton) : file;
     }
 
-    public string? GetFinaleTrack(BossId boss) => GetPhaseTrack(boss, MusicPhase.Two);
     public string? GetPlaybackTrack(BossId boss, MusicPhase phase) =>
         GetPhaseTrack(boss, boss == BossId.Asriel && KeepAsrielTrack ? MusicPhase.One : phase);
 
@@ -132,8 +134,6 @@ internal sealed class Settings
         else
             NavigationTracks[area] = path;
     }
-    public void SetFinaleTrack(BossId boss, string file) => SetPhaseTrack(boss, MusicPhase.Two, file);
-    public void SetTrack(BossId boss, string file) => SetPhaseTrack(boss, MusicPhase.One, file);
 
     public string? GetAssignedTrack(BossId boss, MusicPhase phase) =>
         CustomBosses.TryGetValue(boss, out var custom)
@@ -234,8 +234,6 @@ internal sealed class Settings
         list.Add(pattern);
     }
 
-    public void ClearPatterns(BossId boss, Cue cue) => Custom(boss)?.Remove(cue);
-
     public IReadOnlyList<Pattern> CustomPatterns(BossId boss, Cue cue) =>
         Custom(boss)?.GetValueOrDefault(cue) is { } patterns ? patterns : [];
 
@@ -302,7 +300,8 @@ internal sealed class Settings
     internal static Settings Normalize(Settings settings)
     {
         settings.Volume = double.IsFinite(settings.Volume) ? Math.Clamp(settings.Volume, 0, 1) : 0.65;
-        settings.ChecksPerSecond = Math.Clamp(settings.ChecksPerSecond, 1, MaxChecksPerSecond);
+        if (!Enum.IsDefined(settings.Capture)) settings.Capture = CaptureMode.Auto;
+        if (!Enum.IsDefined(settings.Mode)) settings.Mode = ScanMode.Balanced;
         settings.Patterns ??= [];
         settings.Tracks ??= [];
         settings.FinaleTracks ??= [];
@@ -371,4 +370,3 @@ internal sealed class Settings
         }
     }
 }
-

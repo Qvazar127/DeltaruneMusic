@@ -25,10 +25,10 @@ internal sealed class Recognition
 
     public bool Has(Cue cue) => cue switch
     {
-        Cue.DialogueClosed or Cue.EramBlackout or Cue.SpamtonBlackout or Cue.BattleBright or Cue.BattleDim
+        Cue.KingSpade or Cue.SpamtonPortrait or Cue.DialogueClosed or Cue.EramBlackout or Cue.SpamtonBlackout or Cue.BattleBright or Cue.BattleDim
             or Cue.WeirdAura or Cue.WeirdBlackout or Cue.PinkCurtain or Cue.TitanImpactWing or Cue.UndertaleHud
             or Cue.PlayerControls or Cue.PapyrusBones or Cue.ExitBlackout or Cue.PinkResetAttack
-            or Cue.WeirdKnightMosaic or Cue.FightEntryMosaic or Cue.AsrielFlashFull or Cue.AsrielFlashClear => true,
+            or Cue.WeirdKnightMosaic or Cue.FightEntryMosaic or Cue.AsrielFlashFull or Cue.AsrielFlashClear or Cue.AsrielFlashReturn => true,
         _ => PatternsFor(cue).Length > 0
     };
 
@@ -46,6 +46,34 @@ internal sealed class Recognition
 
     public bool Match(Cue cue, PixelBox frame, Func<PixelBox, byte[]?> read)
     {
+        if (cue == Cue.KingSpade)
+        {
+            // Sample the fixed spade silhouette, away from sprites and the right-hand overlay.
+            var box = Region.From(new PixelBox(750, 300, 420, 290),1920,1080).ToPixels(CenteredCanvas(frame));
+            if (box.Width < 20 || box.Height < 20 || read(box) is not { } p) return false;
+            int At(int x,int y) => p[(y * box.Height / 290) * box.Width + x * box.Width / 420];
+            int ground = At(30, 25);
+            if (ground is < 28 or > 60) return false;
+            bool Ink(int x,int y) => At(x,y) < ground - 10 && At(x,y) > 5;
+            return Ink(210,70) && Ink(70,150) && Ink(350,150) && Ink(210,240) &&
+                Math.Abs(At(370,25)-ground)<7 && Math.Abs(At(55,240)-ground)<7 &&
+                Math.Abs(At(360,240)-ground)<7;
+        }
+        if (cue == Cue.SpamtonPortrait)
+        {
+            // The two WEIRD ROUTE titles are identical. Spamton has a large
+            // mid-tone coat, while the Knight is a white outline on black.
+            var patch = Region.From(new PixelBox(348, 331, 338, 165), 1920, 1080).ToPixels(CenteredCanvas(frame));
+            if (!patch.HasArea || read(patch) is not { } samples) return false;
+            int shaded = 0, count = 0;
+            for (int y = 0; y < patch.Height; y += 4)
+            for (int x = 0; x < patch.Width; x += 4)
+            {
+                count++;
+                if (samples[y * patch.Width + x] is >= 38 and <= 206) shaded++;
+            }
+            return shaded * 5 > count;
+        }
         if (cue == Cue.DialogueClosed)
             return IsDialogueClosed(frame, read);
         if (cue == Cue.EramBlackout)
@@ -54,8 +82,8 @@ internal sealed class Recognition
             return IsDark(new Region(0.40, 0.10, 0.18, 0.10).ToPixels(frame), read, 18);
         if (cue == Cue.ExitBlackout)
             return IsDark(new Region(0.14, 0.69, 0.27, 0.085).ToPixels(frame), read, 15, brightTolerance: 0.01) &&
-                   IsDark(new Region(0.60, 0.72, 0.25, 0.10).ToPixels(frame), read, 15, brightTolerance: 0.01) &&
-                   IsDark(new Region(0.44, 0.87, 0.18, 0.105).ToPixels(frame), read, 15, brightTolerance: 0.01);
+                   IsDark(new Region(0.44, 0.68, 0.17, 0.07).ToPixels(frame), read, 15, brightTolerance: 0.01) &&
+                   IsDark(new Region(0.44, 0.85, 0.18, 0.105).ToPixels(frame), read, 15, brightTolerance: 0.01);
         if (cue == Cue.WeirdKnightMosaic)
         {
             if (HasBrokenTpBar(frame, read))
@@ -71,12 +99,13 @@ internal sealed class Recognition
             return centered != frame && HasCutFightCard(centered, read);
         }
 
-        if (cue is Cue.AsrielFlashFull or Cue.AsrielFlashClear)
+        if (cue is Cue.AsrielFlashFull or Cue.AsrielFlashClear or Cue.AsrielFlashReturn)
         {
             bool bright = cue == Cue.AsrielFlashFull;
+            int black = cue == Cue.AsrielFlashReturn ? 12 : 1;
             var centered = CenteredCanvas(frame);
-            return HasAsrielFlashLevel(frame, read, bright) ||
-                   centered != frame && HasAsrielFlashLevel(centered, read, bright);
+            return HasAsrielFlashLevel(frame, read, bright, black) ||
+                   centered != frame && HasAsrielFlashLevel(centered, read, bright, black);
         }
 
         if (cue == Cue.WeirdBlackout)
@@ -178,7 +207,56 @@ internal sealed class Recognition
                     return true;
             }
         }
-        return false;
+        // Recovery when both text cues were skipped. The normal mercy menu,
+        // attack meter and pre-refusal dialogue use a much wider box.
+        return cue == Cue.Resume && HasSansAttack(frame, read);
+    }
+
+    private static bool HasSansAttack(PixelBox frame, Func<PixelBox, byte[]?> read)
+    {
+        // A narrow square or the paired vertical bones after the blackout.
+        // Use distances relative to height so a window clipped on the right works too.
+        var box = new Region(.325, .565, .35, .21).ToPixels(frame);
+        if (box.Width < 40 || box.Height < 25 || read(box) is not { } pixels ||
+            pixels.Length < box.Width * box.Height) return false;
+        int w = box.Width, h = box.Height;
+        bool Wall(int x)
+        {
+            for (int y = h / 4; y < h; y += 2)
+                if (pixels[y * w + x] < 170) return false;
+            return true;
+        }
+        // Reject white flashes and full-width UI stripes before looking for walls.
+        int dark = 0;
+        for (int x = w / 3; x < 2 * w / 3; x++)
+            if (pixels[h / 2 * w + x] < 55) dark++;
+        if (dark < w / 6) return false;
+        int half = Math.Min(frame.Height, frame.Width * 9 / 16);
+        for (int dx = half * 16 / 100; dx < Math.Min(w / 2, frame.Height * 18 / 100); dx++)
+        {
+            if (!Wall(w / 2 - dx)) continue;
+            for (int x = w / 2 + dx - 3; x <= Math.Min(w - 1, w / 2 + dx + 3); x++)
+                if (Wall(x)) return true;
+        }
+
+        // A horizontal rim within the patch excludes the taller FIGHT meter.
+        int rim = 0;
+        for (int y = 0; y < h / 5; y++)
+        {
+            int white = 0;
+            for (int x = 0; x < w; x += 3)
+                if (pixels[y * w + x] > 175) white++;
+            rim = Math.Max(rim, white);
+        }
+        if (rim * 3 < w * .86) return false;
+        int bars = 0;
+        for (int x = 0; x < w; x++)
+        {
+            if (!Wall(x)) continue;
+            bars++;
+            x += Math.Max(3, w / 35);
+        }
+        return bars >= 2 && IsDialogueClosed(frame, read);
     }
 
     // Average pixel-art edges so changes in resolution do not change the sampled contours.
@@ -299,15 +377,15 @@ internal sealed class Recognition
         return outer * 2 >= inner && inner - outer >= 18;
     }
 
-    private static bool HasAsrielFlashLevel(PixelBox frame, Func<PixelBox, byte[]?> read, bool bright)
+    private static bool HasAsrielFlashLevel(PixelBox frame, Func<PixelBox, byte[]?> read, bool bright, int black)
     {
         var left = Region.From(new PixelBox(279, 475, 26, 26), 1920, 1080).ToPixels(frame);
         var right = Region.From(new PixelBox(1540, 481, 30, 26), 1920, 1080).ToPixels(frame);
         int first = AverageBrightness(left, read);
-        if (bright ? first < 200 : first is < 0 or > 1)
+        if (bright ? first < 200 : first < 0 || first > black)
             return false;
         int second = AverageBrightness(right, read);
-        return bright ? second >= 200 : second is >= 0 and <= 1;
+        return bright ? second >= 200 : second >= 0 && second <= black;
     }
 
     private static int AverageBrightness(PixelBox box, Func<PixelBox, byte[]?> read)
@@ -413,10 +491,12 @@ internal sealed class Recognition
         if (!strip.HasArea || read(strip) is not { } pixels)
             return false;
 
-        int minimumGap = Math.Max(2, frame.Height / 100);
+        // A passing diamond can cover about 30 of 1080 rows. The result
+        // transition removes whole tiles across the width of the TP meter.
+        int minimumGap = Math.Max(3, frame.Height / 24);
         int minimumSolid = Math.Max(2, frame.Height / 210);
         int edgeTolerance = Math.Max(2, frame.Height / 300);
-        int solid = 0, gap = 0, darkRows = 0;
+        int solid = 0, gap = 0, darkRows = 0, cuts = 0;
         bool insideBar = false;
         for (int y = 0; y < strip.Height; y++)
         {
@@ -429,7 +509,7 @@ internal sealed class Recognition
                 if (++solid >= minimumSolid)
                 {
                     // Results tiles cut straight across the bar. Projectiles cross it at an angle.
-                    if (insideBar && darkRows >= minimumGap && gap - darkRows <= edgeTolerance)
+                    if (insideBar && darkRows >= minimumGap && gap - darkRows <= edgeTolerance && ++cuts >= 2)
                         return true;
                     insideBar = true;
                     gap = darkRows = 0;
@@ -492,8 +572,8 @@ internal sealed class Recognition
             return true;
 
         // Slow capture can miss the short interval when the border is partially visible.
-        return IsDark(Region.From(new PixelBox(300, 235, 400, 400), 1920, 1080).ToPixels(frame), read, 12) &&
-               IsDark(Region.From(new PixelBox(1280, 360, 400, 310), 1920, 1080).ToPixels(frame), read, 12);
+        return IsDark(Region.From(new PixelBox(300, 235, 400, 400), 1920, 1080).ToPixels(frame), read, 12, brightTolerance: 0.006) &&
+               IsDark(Region.From(new PixelBox(1280, 360, 400, 310), 1920, 1080).ToPixels(frame), read, 12, brightTolerance: 0.006);
     }
 
     private static bool HasPinkResetAttack(PixelBox frame, Func<PixelBox, byte[]?> read)
@@ -708,6 +788,24 @@ internal sealed class Recognition
                 }
             }
 
+            // Setup titles slide vertically. Probe this axis at pixel precision
+            // before the more general 2D search. Thin letters alias on a coarse grid.
+            if (pattern.SetupTitle)
+            {
+                foreach (var layout in layouts)
+                {
+                    var box = layout.Expected;
+                    if (box.X < layout.MinX || box.X > layout.MaxX) continue;
+                    for (int y = layout.MinY; y <= layout.MaxY; y++)
+                    {
+                        if (pattern.Coarse.Score(pixels, capture, box.X, y, layout.CoarseX, layout.CoarseY) < 0.35 ||
+                            pattern.Fine.Score(pixels, capture, box.X, y, layout.FineX, layout.FineY) < threshold)
+                            continue;
+                        previous = box with { Y = y };
+                        return true;
+                    }
+                }
+            }
             Span<Candidate> best = stackalloc Candidate[4];
             foreach (var layout in layouts)
             {
@@ -796,6 +894,7 @@ internal sealed class Recognition
     {
         public Region Region { get; } = original.Region;
         public double? Threshold { get; } = original.Threshold;
+        public bool SetupTitle { get; } = cue == Cue.CardTitle;
         public bool FinalImpact { get; } = cue == Cue.FinalImpact;
         public bool Tight { get; } = original.Tight;
         public Grid Coarse { get; } = new(original, 16, 10);
@@ -879,8 +978,3 @@ internal sealed class Recognition
     private static int[] Offsets(int source, int samples) =>
         Enumerable.Range(0, samples).Select(i => (2 * i + 1) * source / (2 * samples)).ToArray();
 }
-
-
-
-
-

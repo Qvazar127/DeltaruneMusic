@@ -123,4 +123,3 @@ internal sealed class RegionPicker : Window
         DialogResult = true;
     }
 }
-

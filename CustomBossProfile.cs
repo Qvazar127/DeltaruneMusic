@@ -33,4 +33,3 @@ internal static class CustomCue
     public static Cue Fade(int phase) => (Cue)(First + 2 * phase + 1);
     public static bool IsPhase(Cue cue) => (int)cue >= First;
 }
-
