@@ -1,5 +1,7 @@
 # DELTARUNE Fight Music Player
 
+**[Download latest version](https://github.com/Qvazar127/DeltaruneMusic/releases/latest) · [Скачать последнюю версию](https://github.com/Qvazar127/DeltaruneMusic/releases/latest)**
+
 [English](#english) · [Русский](#русский) · Windows 10/11 x64
 
 ## English
@@ -18,17 +20,6 @@ This is a fan project. **No music is included in the download.** You can use you
 The boss list in the player is just for setting up your music. Once you've assigned your tracks, you can pick fights directly in the game. All 24 built-in profiles already have their recognition samples set up.
 
 ![Main window with boss selection, track settings and menu music](docs/en.png)
-
-### Verify a download
-
-For releases built by [Build & Release](.github/workflows/release.yml), download the ZIP and `SHA256-v1.0.txt` from the same release. In PowerShell, run the first command and compare the hash with the line for your ZIP. The second command uses [GitHub CLI](https://cli.github.com/) to verify the signed build provenance. Change the filename for Compact or a different version.
-
-```powershell
-Get-FileHash .\DeltaruneMusic-v1.0-standalone.zip -Algorithm SHA256
-gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip --repo Qvazar127/DeltaruneMusic --signer-workflow Qvazar127/DeltaruneMusic/.github/workflows/release.yml
-```
-
-To check a specific commit, append `--source-digest` followed by its full commit SHA. These checks cover the downloadable player ZIPs. GitHub generates the source archives separately.
 
 ### Sharing your setup
 
@@ -75,6 +66,33 @@ To check for updates manually, go to **Tools → Updates → Check now**. You ca
 
 </details>
 
+### What can the player see?
+
+The player recognizes fights by looking at small parts of the game screen. It also reads the local Roblox log to tell when you leave the game. Screenshots and diagnostic reports stay on your PC. The player runs separately from Roblox and leaves the game files untouched.
+
+You can [browse the source code](https://github.com/Qvazar127/DeltaruneMusic) and [see how GitHub builds the official ZIPs](https://github.com/Qvazar127/DeltaruneMusic/actions/workflows/release.yml).
+
+<details>
+<summary>How do I check my download?</summary>
+
+Download the ZIP and the SHA-256 text file from the same release. Open PowerShell in your downloads folder. The examples below use Standalone 1.0. If you downloaded a different ZIP, use its filename in both commands.
+
+**Check the file.** Run this command and compare the value under `Hash` with the line for your ZIP in `SHA256-v1.0.txt`. Uppercase and lowercase letters count as the same. If the values differ, download the ZIP again before opening it.
+
+```powershell
+Get-FileHash .\DeltaruneMusic-v1.0-standalone.zip -Algorithm SHA256
+```
+
+**Check where it came from.** If you have [GitHub CLI](https://cli.github.com/) installed, this command checks whether the project's release workflow built your ZIP.
+
+```powershell
+gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip `
+  --repo Qvazar127/DeltaruneMusic `
+  --signer-workflow Qvazar127/DeltaruneMusic/.github/workflows/release.yml
+```
+
+</details>
+
 <details>
 <summary>Building from source</summary>
 
@@ -87,8 +105,6 @@ dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained fals
 # Standalone
 dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained true -o artifacts/standalone
 ```
-
-Include the [NAudio](NAudio-LICENSE.txt) and [NVorbis](NVorbis-LICENSE.txt) licenses when distributing a build. The player reads the version number from the GitHub **tag**, for example `v1.1`. You can name the release whatever you want. [How to publish an update and write a changelog](RELEASING.md) (in Russian).
 
 </details>
 
@@ -110,17 +126,6 @@ DeltaruneMusic включает твою музыку в боях в **DELTARUNE
 Список боссов в плеере нужен для настройки музыки. Когда назначишь треки, можешь выбирать бои прямо в игре. Для всех 24 встроенных профилей кадры уже подобраны.
 
 ![Главное окно плеера с выбором босса, трека и музыки меню](docs/ru.png)
-
-### Как проверить скачанный архив
-
-Для версий, собранных через [Build & Release](.github/workflows/release.yml), скачай ZIP и `SHA256-v1.0.txt` из одного релиза. Выполни первую команду в PowerShell и сравни результат со строкой для своего архива. Вторая команда проверит подписанное подтверждение происхождения сборки через [GitHub CLI](https://cli.github.com/). Для Compact или другой версии подставь нужное имя файла.
-
-```powershell
-Get-FileHash .\DeltaruneMusic-v1.0-standalone.zip -Algorithm SHA256
-gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip --repo Qvazar127/DeltaruneMusic --signer-workflow Qvazar127/DeltaruneMusic/.github/workflows/release.yml
-```
-
-Для проверки конкретного коммита добавь в конец второй команды `--source-digest` и полный SHA коммита. Проверка относится к архивам плеера. Архивы исходников GitHub создаёт отдельно.
 
 ### Как поделиться настройками
 
@@ -167,6 +172,34 @@ DXGI получает изображение монитора, на которо
 Чтобы проверить обновления вручную, открой **Диагностика → Обновления → Проверить сейчас**. Там же можно отключить проверку при запуске. 
 </details>
 
+### Что видит плеер?
+
+Плеер узнаёт босса по небольшим участкам изображения игры. Чтобы понять, когда ты выходишь из игры, он читает локальный журнал Roblox. Снимки экрана и отчёты диагностики остаются на твоём компьютере. Плеер работает отдельно от Roblox и не меняет файлы игры.
+
+Можно [посмотреть исходный код](https://github.com/Qvazar127/DeltaruneMusic) и [проверить, как GitHub собирает официальные архивы](https://github.com/Qvazar127/DeltaruneMusic/actions/workflows/release.yml).
+
+<a id="как-проверить-скачанный-архив"></a>
+<details>
+<summary>Как проверить скачанный архив?</summary>
+
+Скачай ZIP и текстовый файл с SHA-256 из одного релиза. Открой PowerShell в папке с загрузками. В примерах ниже используется Standalone 1.0. Если скачал другую версию, подставь имя своего архива в обе команды.
+
+**Проверить файл.** Выполни команду и сравни значение в столбце `Hash` со строкой для своего архива в `SHA256-v1.0.txt`. Регистр букв не важен. Если значения отличаются, скачай архив заново, прежде чем его открывать.
+
+```powershell
+Get-FileHash .\DeltaruneMusic-v1.0-standalone.zip -Algorithm SHA256
+```
+
+**Проверить происхождение.** Если установлен [GitHub CLI](https://cli.github.com/), эта команда проверит, что архив собран на GitHub по сценарию выпуска из этого репозитория.
+
+```powershell
+gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip `
+  --repo Qvazar127/DeltaruneMusic `
+  --signer-workflow Qvazar127/DeltaruneMusic/.github/workflows/release.yml
+```
+
+</details>
+
 <details>
 <summary>Сборка из исходников</summary>
 
@@ -179,8 +212,6 @@ dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained fals
 # Автономная версия
 dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained true -o artifacts/standalone
 ```
-
-К сборке для распространения приложи лицензии [NAudio](NAudio-LICENSE.txt) и [NVorbis](NVorbis-LICENSE.txt). Плеер берёт номер версии из **тега** на GitHub, например `v1.1`. Заголовок релиза можно написать как угодно. [Как выпустить обновление и заполнить список изменений](RELEASING.md).
 
 </details>
 
