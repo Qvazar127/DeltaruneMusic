@@ -1,0 +1,66 @@
+name: Build & Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version in DeltaruneMusic.csproj (e.g. 1.0)
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: deltarunemusic-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      VERSION: ${{ inputs.version }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Validate version and build both Windows ZIPs
+        run: |
+          dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot select .NET 8 SDK' }
+          ./build/Release.ps1 -Version $env:VERSION
+
+      - name: Attest the exact files for download
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: 'artifacts/release/*'
+          create-storage-record: false
+
+      - name: Create an unpublished draft at the tested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v$env:VERSION"
+          $tags = gh api --paginate "repos/$env:GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot check tags' }
+          $releases = gh api --paginate "repos/$env:GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name'
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot check releases' }
+          if ($tags -contains $tag -or $releases -contains $tag) { throw "$tag already exists" }
+          $assets = (Get-ChildItem artifacts/release -File).FullName
+          if ($assets.Count -ne 3) { throw 'Expected two ZIPs and one checksum file' }
+          gh release create $tag --draft --target $env:GITHUB_SHA --title "DeltaruneMusic $tag" --notes-file build/notes.md @assets
+          if ($LASTEXITCODE -ne 0) { throw 'Draft creation failed' }

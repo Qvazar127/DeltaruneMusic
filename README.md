@@ -19,6 +19,17 @@ The boss list in the player is just for setting up your music. Once you've assig
 
 ![Main window with boss selection, track settings and menu music](docs/en.png)
 
+### Verify a download
+
+For releases built by [Build & Release](.github/workflows/release.yml), download the ZIP and `SHA256-v1.0.txt` from the same release. In PowerShell, run the first command and compare the hash with the line for your ZIP. The second command uses [GitHub CLI](https://cli.github.com/) to verify the signed build provenance. Change the filename for Compact or a different version.
+
+```powershell
+Get-FileHash .\DeltaruneMusic-v1.0-standalone.zip -Algorithm SHA256
+gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip --repo Qvazar127/DeltaruneMusic --signer-workflow Qvazar127/DeltaruneMusic/.github/workflows/release.yml
+```
+
+To check a specific commit, append `--source-digest` followed by its full commit SHA. These checks cover the downloadable player ZIPs. GitHub generates the source archives separately.
+
 ### Sharing your setup
 
 Click **Save config** to pack your profiles, recognition samples and music into a single `.deltacfg` file. If you're moving everything to another PC, leave **Include audio files** checked. If you just want to share your profiles and samples with a friend, uncheck it.
@@ -99,6 +110,17 @@ DeltaruneMusic включает твою музыку в боях в **DELTARUNE
 Список боссов в плеере нужен для настройки музыки. Когда назначишь треки, можешь выбирать бои прямо в игре. Для всех 24 встроенных профилей кадры уже подобраны.
 
 ![Главное окно плеера с выбором босса, трека и музыки меню](docs/ru.png)
+
+### Как проверить скачанный архив
+
+Для версий, собранных через [Build & Release](.github/workflows/release.yml), скачай ZIP и `SHA256-v1.0.txt` из одного релиза. Выполни первую команду в PowerShell и сравни результат со строкой для своего архива. Вторая команда проверит подписанное подтверждение происхождения сборки через [GitHub CLI](https://cli.github.com/). Для Compact или другой версии подставь нужное имя файла.
+
+```powershell
+Get-FileHash .\DeltaruneMusic-v1.0-standalone.zip -Algorithm SHA256
+gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip --repo Qvazar127/DeltaruneMusic --signer-workflow Qvazar127/DeltaruneMusic/.github/workflows/release.yml
+```
+
+Для проверки конкретного коммита добавь в конец второй команды `--source-digest` и полный SHA коммита. Проверка относится к архивам плеера. Архивы исходников GitHub создаёт отдельно.
 
 ### Как поделиться настройками
 
