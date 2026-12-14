@@ -29,13 +29,13 @@ $checksums = foreach ($kind in 'compact','standalone') {
     $readme = $readme.Replace('(docs/', '(https://github.com/Qvazar127/DeltaruneMusic/blob/v' + $Version + '/docs/')
     $readme = $readme.Replace('(.github/workflows/', '(https://github.com/Qvazar127/DeltaruneMusic/actions/workflows/')
     Set-Content "$folder/README.md" $readme -Encoding utf8
-    Copy-Item NAudio-LICENSE.txt,NVorbis-LICENSE.txt -Destination $folder
+    Copy-Item LICENSE,NAudio-LICENSE.txt,NVorbis-LICENSE.txt -Destination $folder
     $name = "DeltaruneMusic-v$Version-$kind.zip"
     $path = Join-Path $output $name
     [IO.Compression.ZipFile]::CreateFromDirectory($folder, $path)
     $zip = [IO.Compression.ZipFile]::OpenRead($path)
     try {
-        foreach ($file in 'DeltaruneMusic.exe','DeltaruneMusic.dll','README.md','NAudio-LICENSE.txt','NVorbis-LICENSE.txt') {
+        foreach ($file in 'DeltaruneMusic.exe','DeltaruneMusic.dll','README.md','LICENSE','NAudio-LICENSE.txt','NVorbis-LICENSE.txt') {
             if (!$zip.GetEntry($file) -or !$zip.GetEntry($file).Length) { throw "Missing $file" }
         }
         if ($zip.Entries.FullName -match '\.(pdb|mp3|ogg|wav|deltacfg)$|^sans\.json$') { throw 'Unexpected release files' }
