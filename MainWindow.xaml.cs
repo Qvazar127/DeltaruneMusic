@@ -84,6 +84,22 @@ public partial class MainWindow : Window
         sessionTimer.Tick += CheckRobloxSession;
         RefreshCues();
         RefreshControls();
+
+        // Fit the initial profile before the first paint. Later edits must not resize the window.
+        var workArea = SystemParameters.WorkArea;
+        MaxHeight = workArea.Height;
+        MinHeight = Math.Min(MinHeight, MaxHeight);
+        MinWidth = Math.Min(MinWidth, workArea.Width);
+        Width = Math.Min(Width, workArea.Width);
+        Loaded += FinishInitialLayout;
+    }
+
+    private void FinishInitialLayout(object sender, RoutedEventArgs e)
+    {
+        Loaded -= FinishInitialLayout;
+        Height = ActualHeight;
+        SizeToContent = SizeToContent.Manual;
+        ClearValue(MaxHeightProperty);
     }
 
     private void OnTrackError(string error)
