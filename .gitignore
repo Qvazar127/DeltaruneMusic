@@ -441,3 +441,4 @@ OggStarts/
 artifacts/
 publish/
 
+!Tests/tone.ogg

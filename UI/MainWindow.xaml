@@ -1,0 +1,283 @@
+<Window x:Class="DeltaruneMusic.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{DynamicResource WindowTitle}" Width="1020" Height="700" MinWidth="835" MinHeight="565" WindowStyle="None" xmlns:local="clr-namespace:DeltaruneMusic"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource Canvas}"
+        Foreground="{DynamicResource Ink}" FontFamily="pack://application:,,,/DeltaruneMusic;component/#Undertale Battle Font, pack://application:,,,/DeltaruneMusic;component/#Tiny5" FontSize="16"
+        UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <Window.Resources>
+        <ResourceDictionary Source="PlayerStyles.xaml"/>
+    </Window.Resources>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="66" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+    </WindowChrome.WindowChrome>
+    <Border Background="{DynamicResource Canvas}" BorderBrush="#424346" BorderThickness="1">
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="68"/><RowDefinition/><RowDefinition Height="80"/></Grid.RowDefinitions>
+        <Border Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,0,1">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" WindowChrome.IsHitTestVisibleInChrome="True" VerticalAlignment="Center" Margin="0,0,10,0">
+                    <Border Background="{DynamicResource Divider}" Width="1" Height="26" Margin="0,0,10,0"/>
+                    <Button Click="MinimizePlayer" Style="{StaticResource Flat}" Width="44" Height="40" AutomationProperties.Name="Minimize"><Path Data="M0 8 H14" Height="14" Stroke="{DynamicResource Ink}" StrokeThickness="1.5"/></Button>
+                    <Button Click="ClosePlayer" Style="{StaticResource Flat}" Width="44" Height="40" AutomationProperties.Name="Close"><Path Data="M0 0 L14 14 M14 0 L0 14" Stroke="{DynamicResource Ink}" StrokeThickness="1.6"/></Button>
+                </StackPanel>
+                <Viewbox Width="279" Margin="23,0,16,0">
+                    <Canvas Width="186" Height="24" RenderOptions.EdgeMode="Aliased">
+                        <Canvas.RenderTransform><TranslateTransform X="-17" Y="-8"/></Canvas.RenderTransform>
+                        <Path Fill="{DynamicResource Accent}" Data="{StaticResource HeartLogo}"/>
+                        <Path Fill="{DynamicResource Ink}" Data="{StaticResource WordLogo}"/>
+                        <Path Fill="{DynamicResource Accent}" Data="{StaticResource MusicLogo}" RenderTransform="0.666666667,0,0,0.666666667,151,13"/>
+                    </Canvas>
+                </Viewbox>
+                <StackPanel Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Left">
+                    <Button x:Name="ToolsButton" Click="ShowTools" Height="36" Padding="12,0" Margin="0,0,17,0"
+                            VerticalAlignment="Center" ToolTip="{Binding Text,ElementName=Performance}">
+                        <Button.ContentTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <Path Stroke="{DynamicResource Accent}" Data="M0 10H4L7 5 10 15 14 1 17 10H21"
+                                          StrokeThickness="2" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </Button.ContentTemplate>
+                    </Button>
+                    <Border Background="{DynamicResource Divider}" Width="1" Height="26" Margin="0,0,10,0"/>
+                    <Button x:Name="PlayerTab" Style="{StaticResource Tab}" Click="OpenPlayer" Tag="active">
+                        <StackPanel Orientation="Horizontal"><Path Data="M0 12H4V3L19 0V15H13V9H17V4L6 6V18H0Z" Fill="{DynamicResource Accent}" Width="19" Height="18" Stretch="None" Margin="0,0,9,0"/><TextBlock x:Name="PlayerCaption"/></StackPanel>
+                    </Button>
+                    <Button x:Name="ConfigTab" Style="{StaticResource Tab}" Click="OpenConfigs">
+                        <StackPanel Orientation="Horizontal"><Path Data="M0 3V0H7L10 3H19V15H0Z M0 6H19" Stroke="{DynamicResource Accent}" StrokeThickness="1.5" VerticalAlignment="Center" Margin="0,0,10,0"/><TextBlock Text="{DynamicResource ConfigHeading}"/></StackPanel>
+                    </Button>
+                </StackPanel>
+                <Border/>
+            </DockPanel>
+        </Border>
+        <Grid x:Name="Editor" Grid.Row="1">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="0.30*"/><ColumnDefinition Width="0.70*"/></Grid.ColumnDefinitions>
+            <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,1,0" Padding="15,18,14,16">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource Divider}" CornerRadius="6" BorderThickness="1" Height="40" Margin="2,0,2,10" Background="#202123">
+                        <DockPanel>
+                            <Path Data="M10,5 A5,5 0 1 1 0,5 A5,5 0 1 1 10,5 M9,9 L15,15" StrokeThickness="2" Stroke="{DynamicResource Muted}" Margin="12,0,7,0" VerticalAlignment="Center"/>
+                            <Button Style="{StaticResource Flat}" Content="×" x:Name="ClearSearch" DockPanel.Dock="Right" Click="ResetSearch" Visibility="Collapsed"/>
+                            <Grid><TextBlock x:Name="SearchHint" Foreground="{DynamicResource Muted}" Margin="5,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+                                <TextBox x:Name="Search" AutomationProperties.Name="{Binding Text,ElementName=SearchHint}" TextChanged="FilterLibrary" Background="Transparent" Padding="5,0" BorderThickness="0" MaxLength="100"/>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <Button x:Name="AddBossButton" DockPanel.Dock="Bottom" Margin="2,10,2,0" Height="40" Click="CreateBoss" FontSize="16"/>
+                    <ScrollViewer Name="LibraryScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel x:Name="Library"/>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+            <Grid Grid.Column="1" Margin="22,19,22,17">
+                <Grid x:Name="PlaybackPage">
+                    <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                    <ScrollViewer x:Name="OptionsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <DockPanel>
+                            <Border Name="AreaCard" DockPanel.Dock="Top" Style="{StaticResource Card}" Margin="0,0,0,12" Visibility="Collapsed">
+                                <StackPanel>
+                                    <TextBlock Name="AreaName" FontFamily="{StaticResource Pixel}" FontSize="16" Foreground="{DynamicResource Accent}"/>
+                                    <TextBlock Name="AreaHint" Style="{StaticResource Hint}" Margin="0,5,0,0"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}" Padding="16,13" Margin="0,0,0,14" x:Name="SamplesCard" DockPanel.Dock="Top">
+                                <StackPanel>
+                                    <DockPanel x:Name="CustomBanner" Visibility="Collapsed">
+                                        <StackPanel x:Name="CustomBossActions" Orientation="Horizontal" DockPanel.Dock="Right">
+                                            <Button Content="{DynamicResource EditBoss}" Click="EditSelectedBoss" Margin="6,0,0,0"/>
+                                            <Button Content="{DynamicResource DeleteBoss}" Click="DeleteSelectedBoss" Margin="6,0,0,0"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="ProfileHeading" Style="{StaticResource Heading}" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <TextBlock x:Name="ProfileHint" Style="{StaticResource OptionalHint}"/>
+                                    <TextBlock x:Name="RequiredStatus" Foreground="{DynamicResource Accent}" TextWrapping="Wrap"/>
+                                    <Expander Name="Advanced" Expanded="FramesExpanded" Collapsed="FramesExpanded">
+                                        <Expander.Header>
+                                            <DockPanel>
+                                                <Path Stroke="{DynamicResource Accent}" StrokeThickness="1.8" Data="M0,6 V0 H6 M13,0 H19 V6 M19,13 V19 H13 M6,19 H0 V13 M6,6 H13 V13 H6Z" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                                <TextBlock Text="{DynamicResource ManualHeading}" VerticalAlignment="Center" FontSize="16"/>
+                                            </DockPanel>
+                                        </Expander.Header>
+                                        <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}"
+                                        BorderThickness="1" CornerRadius="4" Margin="0,8,0,0" Padding="9">
+                                    <StackPanel>
+                                        <ListBox x:Name="Markers" Height="156" Background="Transparent" FontFamily="{StaticResource Pixel}" FontSize="16"
+                                                 Foreground="{DynamicResource Ink}" BorderThickness="0"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                 ItemContainerStyle="{StaticResource SampleItem}"
+                                                 SelectionChanged="SelectCue" AutomationProperties.Name="{DynamicResource EventLabel}">
+                                            <ListBox.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}"/>
+                                                </DataTemplate>
+                                            </ListBox.ItemTemplate>
+                                        </ListBox>
+                                        <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,5,0,0" Padding="0,8,0,0">
+                                            <StackPanel>
+                                                <TextBlock x:Name="CueHint" Style="{StaticResource Hint}" Foreground="{DynamicResource Ink}"/>
+                                                <TextBlock x:Name="CaptureHint" Style="{StaticResource Hint}" Margin="0,5,0,8"/>
+                                                <WrapPanel>
+                                                    <Button Content="{DynamicResource AddFrame}" Click="OpenFrame" Margin="0,0,7,3"/>
+                                                    <Button x:Name="ClearButton" Content="{DynamicResource ManageFrames}" Click="ManageFrames" Margin="0,0,7,3"/>
+                                                    <Button x:Name="CaptureShortcut" Click="ChangeCaptureShortcut" Padding="8,5" Margin="0,0,0,3"
+                                                            AutomationProperties.Name="{DynamicResource CaptureShortcutLabel}"/>
+                                                </WrapPanel>
+                                            </StackPanel>
+                                        </Border>
+                                    </StackPanel>
+                                </Border>
+                                    </Expander>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="SettingsCard" Style="{StaticResource Card}" Padding="19,14">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*" MinHeight="8"/>
+                                        <RowDefinition Height="Auto"/>
+                                        <RowDefinition Height="*" MinHeight="8"/>
+                                        <RowDefinition Height="Auto"/>
+                                    </Grid.RowDefinitions>
+                                    <StackPanel>
+                                    <TextBlock Text="{DynamicResource FrequencyLabel}" Margin="0,0,0,8" FontSize="16"/>
+                                    <ComboBox x:Name="ModePicker" SelectionChanged="OnScanModeChanged" AutomationProperties.Name="{DynamicResource FrequencyLabel}"/>
+                                    <TextBlock x:Name="ModeHint" FontFamily="{StaticResource Pixel}" FontSize="16" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="2">
+                                    <DockPanel>
+                                        <TextBlock Text="{DynamicResource CaptureLabel}" VerticalAlignment="Center" Margin="0,0,22,0"/>
+                                        <ComboBox x:Name="CapturePicker" SelectionChanged="ChangeCapture" AutomationProperties.Name="{DynamicResource CaptureLabel}"/>
+                                    </DockPanel>
+                                    <TextBlock Name="CaptureModeHint" Style="{StaticResource Hint}" Margin="0,7,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Row="4">
+                                    <Border BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0" Padding="0,10,0,0">
+                                        <DockPanel>
+                                            <Button x:Name="AutoplayShortcut" DockPanel.Dock="Right" MinWidth="116" Margin="10,0,0,0" Padding="7,4" Click="ChangeAutoplayShortcut" AutomationProperties.Name="{DynamicResource AutoplayShortcutLabel}"/>
+                                            <TextBlock Text="{DynamicResource AutoplayShortcutLabel}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <TextBlock x:Name="ShortcutStatus" Style="{StaticResource OptionalHint}"/>
+                                    <CheckBox x:Name="DisableTrackInterruption" Margin="0,7,0,0" Content="{DynamicResource PapyrusBreak}" Checked="ChangeTrackInterruption" Unchecked="ChangeTrackInterruption"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </DockPanel>
+                    </ScrollViewer>
+
+                    <Border Grid.Row="1" Style="{StaticResource Card}" Padding="18,13" Margin="0,14,0,0">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button Name="PreviewButton" Click="PreviewTrack" Width="45" Height="45" Padding="0" Background="{DynamicResource Accent}" BorderBrush="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}" Margin="0,0,14,0" AutomationProperties.Name="{Binding ToolTip,RelativeSource={RelativeSource Self}}">
+                                    <Grid RenderOptions.EdgeMode="Aliased">
+                                        <Path Name="PlayIcon" Data="M0 0H4V2H8V4H12V6H16V8H20V12H16V14H12V16H8V18H4V20H0Z" Fill="{DynamicResource AccentInk}" Margin="2,0,0,0"/>
+                                        <Path Name="PauseIcon" Data="M2 0H8V20H2Z M14 0H20V20H14Z" Fill="{DynamicResource AccentInk}" Visibility="Collapsed"/>
+                                    </Grid>
+                                </Button>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="10,0,0,0">
+                                    <Button Name="PickMusic" Click="ChooseTrack" Padding="9,5" Margin="0,0,7,0" VerticalAlignment="Center" />
+                                    <Button Name="RemoveTrackButton" Content="{DynamicResource RemoveTrack}" Click="RemoveTrack" Padding="9,5" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <ComboBox x:Name="TrackPhasePicker" DockPanel.Dock="Right" MinWidth="113" MaxWidth="152" Margin="9,0,0,0" Visibility="Collapsed" SelectionChanged="SelectTrackPhase" AutomationProperties.Name="{DynamicResource PhaseLabel}"/>
+                                <TextBlock Name="TrackLabel" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" FontFamily="{StaticResource Pixel}" FontSize="16"/>
+                            </DockPanel>
+                            <DockPanel Margin="0,6,0,0">
+                                <TextBlock x:Name="ElapsedLabel" VerticalAlignment="Center" FontFamily="{StaticResource Pixel}" FontSize="16" Text="0:00"/>
+                                <TextBlock x:Name="LengthLabel" DockPanel.Dock="Right" VerticalAlignment="Center" FontFamily="{StaticResource Pixel}" FontSize="16" Text="0:00"/>
+                                <local:WaveStrip x:Name="Wave" Margin="14,0" Height="48" MouseLeftButtonDown="SeekPreview" />
+                            </DockPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+                <ScrollViewer x:Name="ConfigPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="1.10*"/>
+                            <RowDefinition Height="14"/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <Border Style="{StaticResource Card}" Padding="24,20">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*" MinHeight="16"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Path Fill="{DynamicResource Accent}" RenderOptions.EdgeMode="Aliased" Margin="0,0,14,0"
+                                              Data="M0 0H18V3H21V21H0Z M3 0V8H15V0Z M4 13V21H17V13Z M10 1H13V6H10Z"/>
+                                        <TextBlock Text="{DynamicResource ConfigSaveTitle}" VerticalAlignment="Center" Style="{StaticResource Heading}"/>
+                                    </DockPanel>
+                                    <TextBlock Text="{DynamicResource ConfigHint}" Style="{StaticResource Hint}" Margin="0,18,0,0"/>
+                                </StackPanel>
+                                <Border Grid.Row="1" BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0" VerticalAlignment="Center"/>
+                                <StackPanel Grid.Row="2">
+                                    <CheckBox x:Name="IncludeConfigAudio" IsChecked="True" Margin="0,0,0,16" Content="{DynamicResource IncludeAudio}"/>
+                                    <Button Content="{DynamicResource ExportConfig}" Click="ExportConfig" Height="42" Padding="18,6"
+                                            Background="{DynamicResource Accent}" Foreground="{DynamicResource AccentInk}" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                        <Border Grid.Row="2" Style="{StaticResource Card}" Padding="24,20">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*" MinHeight="18"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+                                <StackPanel>
+                                    <DockPanel>
+                                        <Path Fill="{DynamicResource Accent}" RenderOptions.EdgeMode="Aliased" Margin="0,0,14,0"
+                                              Data="M0 1H9V4H22V20H0Z M3 7V17H19V7Z"/>
+                                        <TextBlock Text="{DynamicResource ConfigLoadTitle}" VerticalAlignment="Center" Style="{StaticResource Heading}"/>
+                                    </DockPanel>
+                                    <TextBlock Name="LoadHint" Style="{StaticResource Hint}" Margin="0,18,0,0"/>
+                                </StackPanel>
+                                <Border Grid.Row="1" BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0" VerticalAlignment="Center"/>
+                                <Button Grid.Row="2" Content="{DynamicResource ImportConfig}" Click="ImportConfig" Height="42" Padding="18,6" HorizontalAlignment="Left"/>
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+        <Border Grid.Row="2" Background="{DynamicResource Chrome}" BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="0.3*"/><ColumnDefinition Width="0.7*"/></Grid.ColumnDefinitions>
+                <DockPanel Margin="21,0,12,0" VerticalAlignment="Center">
+                    <local:PlaybackMeter x:Name="StatusIcon" Width="23" Height="30" VerticalAlignment="Center" Margin="0,0,13,0"/>
+                    <StackPanel>
+                        <TextBlock Name="RunState" FontSize="16" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+                        <TextBlock Name="Message" Foreground="{DynamicResource Accent}" FontFamily="{StaticResource Pixel}" FontSize="16" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+                    </StackPanel>
+                </DockPanel>
+                <Grid Grid.Column="1" Margin="0,0,22,0">
+                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="0.80*"/></Grid.ColumnDefinitions>
+                    <Border BorderBrush="{DynamicResource Divider}" BorderThickness="1,0" Padding="19,0" Margin="0,0,19,0" Height="32" VerticalAlignment="Center">
+                        <DockPanel>
+                            <Button Style="{StaticResource Flat}" Click="MuteClick" AutomationProperties.Name="{DynamicResource VolumeLabel}" Padding="0" Margin="0,0,13,0"><Path x:Name="Speaker" Data="M0,6 H5 L11,1 V19 L5,14 H0Z M14,5 Q21,10 14,15 M17,2 Q27,10 17,18" Stroke="{DynamicResource Ink}" StrokeThickness="1.6"/></Button>
+                            <TextBlock Name="VolumeValue" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,0,0"/>
+                            <Slider x:Name="VolumeSlider" IsMoveToPointEnabled="True" Minimum="0" Maximum="100" ValueChanged="ChangeVolume" AutomationProperties.Name="{DynamicResource VolumeLabel}"/>
+                        </DockPanel>
+                    </Border>
+                    <TextBlock x:Name="Performance" Visibility="Collapsed"/>
+                    <Button Grid.Column="1" x:Name="CancelConfig" Visibility="Collapsed" Click="CancelTransfer" Height="48"/>
+                    <Button Grid.Column="1" Name="RunButton" AutomationProperties.Name="{Binding Text,ElementName=RunTitle}" Click="OnAutoplayClick" Height="48" Padding="0">
+                        <DockPanel Width="{Binding ActualWidth,ElementName=RunButton}" Margin="0" LastChildFill="True">
+                            <Border Margin="21,0,12,0" Background="{DynamicResource Accent}" Width="13" Height="13" VerticalAlignment="Center"/>
+                            <Border DockPanel.Dock="Right" Margin="6,0,21,0" BorderThickness="1" BorderBrush="{DynamicResource Line}" CornerRadius="3" Padding="8,2" VerticalAlignment="Center" Background="{DynamicResource Canvas}">
+                                <TextBlock Text="{Binding Content,ElementName=AutoplayShortcut}" FontFamily="{StaticResource Pixel}" FontSize="16" MaxWidth="100" TextTrimming="CharacterEllipsis"/>
+                            </Border>
+                            <TextBlock x:Name="RunTitle" VerticalAlignment="Center" FontSize="16" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+    </Border>
+</Window>

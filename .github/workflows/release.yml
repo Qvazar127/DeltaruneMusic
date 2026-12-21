@@ -42,6 +42,9 @@ jobs:
         run: |
           dotnet new globaljson --sdk-version 8.0.100 --roll-forward latestFeature
           if ($LASTEXITCODE -ne 0) { throw 'Cannot select .NET 8 SDK' }
+          $env:DM_NO_AUDIO = '1'
+          dotnet run --project Tests/PlayerTests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Player tests failed' }
           ./build/Release.ps1 -Version $env:VERSION
 
       - name: Attest the exact files for download

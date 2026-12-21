@@ -14,10 +14,12 @@ This is a fan project. **No music is included in the download.** You can use you
 
 1. If you're unsure which ZIP to download from [Releases](https://github.com/Qvazar127/DeltaruneMusic/releases), go with **standalone**. It comes with everything you need to run the app. The **compact** version is smaller but requires the [.NET 8 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0).
 2. Extract the entire archive and run `DeltaruneMusic.exe`.
-3. Under **Music**, pick a boss and click **Choose track**. Click **Preview** to check the volume.
-4. Click **Start autoplay** or press **F6**, switch to Roblox and start a fight.
+3. Pick a boss on the left and click **Choose track**. Press ▶ to listen or click the waveform to seek.
+4. Click **Enable** or press **F6**, switch to Roblox and start a fight.
 
 The boss list in the player is just for setting up your music. Once you've assigned your tracks, you can pick fights directly in the game. All 24 built-in profiles already have their recognition samples set up.
+
+Find menu, party and shop music under **Other**. Change the language in **Tools → Язык / Language**.
 
 ![Main window with boss selection, track settings and menu music](docs/en.png)
 
@@ -29,7 +31,7 @@ Click **Load config** to import a config file. If it doesn't contain any music, 
 
 ### Adding a custom boss
 
-Select **Add a custom boss or enemy** from the boss list. Enter a name, add any phases and assign your music. Once you save, **Custom recognition samples** will open automatically.
+Select **＋ Custom boss** from the boss list. Enter a name, add any phases and assign your music. Once you save, **Custom recognition samples** will open automatically.
 
 Select an event and press **Ctrl+F7** in Roblox at the right moment. If you already have a screenshot, click **Add sample**. Select a small area of the screenshot that the player can use to recognize the event.
 
@@ -43,22 +45,22 @@ The standard DELTARUNE **GAME OVER** screen is already included. If your boss ha
 
 ### Troubleshooting
 
-**No music?** First, try turning autoplay off and back on or restarting the fight. Sometimes the player can miss a scene. If that doesn't help, open **Tools** and check which boss and phase the player has detected. If you've moved your music to another folder, check **Tools → Storage** to see which files the player couldn't find. If F6 doesn't work, check your hotkey in **Settings**. Click it to assign a different one.
+**No music?** First, try turning autoplay off and back on or restarting the fight. Sometimes the player can miss a scene. If that doesn't help, open **Tools** and check which boss and phase the player has detected. If you've moved your music to another folder, check **Tools → Storage** to see which files the player couldn't find. If F6 doesn't work, check your hotkey in **Player**. Click it to assign a different one.
 
-**Annoying yellow border around Roblox?** Go to **Settings → Capture → Monitor (DXGI)**.
+**Annoying yellow border around Roblox?** Go to **Player → Capture → Monitor (DXGI)**.
 
 <details>
 <summary>Screen capture, diagnostics, file storage and updates</summary>
 
 In **Auto** mode, the player uses DXGI on Windows 10 and WGC on Windows 11. DXGI captures the entire monitor, while WGC only captures the Roblox window. On Windows 10, WGC shows a yellow border around the game, which is why DXGI is the default. If WGC fails to start, the player can fall back to DXGI. Windows 11 may ask for permission to hide the border. If you decline, capture will still work with the border visible.
 
-DXGI captures the monitor Roblox is running on. The player only reads small areas within the game window for recognition. If your version of Windows supports excluding windows from capture, the player asks Windows to hide **Tools** from the capture. This also means the panel might not show up in screen recordings. If Windows can't exclude it, move the panel outside the game window.
+DXGI captures the monitor Roblox is running on. The player only reads small areas within the game window for recognition. If **Tools** covers part of the game, move it to the side or use **Roblox only (WGC)**. On supported systems you can also turn on **Exclude Tools from capture (DXGI)**. This can stop desktop recording from starting. Close and reopen **Tools** to reset it.
 
-To keep an eye on recognition during a fight, enable **Always on top** and click **Mini**. **Polls/s** shows how many times per second the player requested a frame. **P95** shows how long it took to complete 95% of frame checks. This excludes time spent waiting for a frame or starting audio playback. For more details, see the [trigger frequency table](docs/trigger-rates.md) (in Russian).
+To keep an eye on recognition during a fight, enable **Always on top** and click **Mini**.
 
 ![Tools window showing recognition stats and storage settings](docs/tools.png)
 
-Settings, imported music, the OGG cache and error logs are stored in `%LOCALAPPDATA%\DeltaruneMusic`. The player reads your local Roblox logs to detect when you leave the game. It doesn't upload screenshots or diagnostic reports. If you're planning to share a report, check which filenames and profile names are visible in it first.
+Settings, imported music, the OGG and waveform caches, and error logs are stored in `%LOCALAPPDATA%\DeltaruneMusic`. The player reads your local Roblox logs to detect when you leave the game. It doesn't upload screenshots or diagnostic reports. If you're planning to share a report, check which filenames and profile names are visible in it first.
 
 To make music start faster, the player caches the first eight seconds of your assigned OGG tracks. Once the cache exceeds 256 MiB, the player removes the oldest unused entries first. Tracks that are still assigned to a profile keep their cache. A single config can contain up to 4 GiB of uncompressed audio and 32 MiB of settings. Make sure you have enough free space before importing.
 
@@ -93,21 +95,6 @@ gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip `
 
 </details>
 
-<details>
-<summary>Building from source</summary>
-
-Install the .NET 8 SDK for Windows. Open PowerShell in the folder containing `DeltaruneMusic.csproj` and run one of the following commands. You'll need access to NuGet for the first build.
-
-```powershell
-# Compact
-dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained false -o artifacts/compact
-
-# Standalone
-dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained true -o artifacts/standalone
-```
-
-</details>
-
 ---
 
 ## Русский
@@ -120,10 +107,12 @@ DeltaruneMusic включает твою музыку в боях в **DELTARUNE
 
 1. Если сомневаешься, какой архив скачать из [Releases](https://github.com/Qvazar127/DeltaruneMusic/releases), бери **standalone**. В нём уже есть всё для запуска. Архив **compact** меньше, но для него понадобится [.NET 8 Desktop Runtime для Windows x64](https://dotnet.microsoft.com/download/dotnet/8.0).
 2. Распакуй архив целиком и запусти `DeltaruneMusic.exe`.
-3. В разделе **Музыка** выбери босса и нажми **Выбрать трек**. Чтобы проверить громкость, нажми **Прослушать**.
-4. Нажми **Включить автоплеер** или **F6**, переключись в Roblox и начни бой.
+3. Выбери босса слева и нажми **Выбрать трек**. Нажми ▶ для прослушивания или щёлкни по звуковой волне для перемотки.
+4. Нажми **Включить** или **F6**, переключись в Roblox и начни бой.
 
 Список боссов в плеере нужен для настройки музыки. Когда назначишь треки, можешь выбирать бои прямо в игре. Для всех 24 встроенных профилей кадры уже подобраны.
+
+Музыка меню, парти и магазина находится в разделе **Другое**. Язык можно сменить в **Tools → Язык / Language**.
 
 ![Главное окно плеера с выбором босса, трека и музыки меню](docs/ru.png)
 
@@ -135,7 +124,7 @@ DeltaruneMusic включает твою музыку в боях в **DELTARUNE
 
 ### Как добавить своего босса
 
-В списке боссов выбери **Добавить своего босса/врага**. Введи имя, добавь фазы и назначь музыку. После сохранения откроется **Ручная настройка кадров**.
+В списке боссов выбери **＋ Свой босс**. Введи имя, добавь фазы и назначь музыку. После сохранения откроется **Ручная настройка кадров**.
 
 Выбери событие и нажми **Ctrl+F7** в Roblox в нужный момент. Если у тебя уже есть скриншот, нажми **Добавить кадр**. На снимке выдели небольшой фрагмент, по которому плеер узнает событие.
 
@@ -149,9 +138,9 @@ DeltaruneMusic включает твою музыку в боях в **DELTARUNE
 
 ### Если что-то пошло не так
 
-**Музыки нет?** Сначала попробуй просто выключить и снова включить плеер или перезайти в бой — иногда он может не подхватить сцену с первого раза. Если не помогло, открой Диагностику и посмотри, какого босса и какую фазу видит программа. Если переносил музыку в другую папку, загляни в **Диагностика → Хранилище**. Там видно, какие файлы плеер не нашёл. Если F6 не срабатывает, проверь клавишу в **Настройках**. Нажми на неё, чтобы назначить другую.
+**Музыки нет?** Сначала попробуй просто выключить и снова включить плеер или перезайти в бой — иногда он может не подхватить сцену с первого раза. Если не помогло, открой **Tools** и посмотри, какого босса и какую фазу видит программа. Если переносил музыку в другую папку, загляни в **Tools → Хранилище**. Там видно, какие файлы плеер не нашёл. Если F6 не срабатывает, проверь клавишу на вкладке **Плеер**. Нажми на неё, чтобы назначить другую.
 
-**Вокруг Roblox бесячая жёлтая рамка?** Выбери **Настройки → Захват → Монитор (DXGI)** 
+**Вокруг Roblox бесячая жёлтая рамка?** Выбери **Плеер → Захват → Монитор (DXGI)** 
 
 
 <details>
@@ -159,17 +148,17 @@ DeltaruneMusic включает твою музыку в боях в **DELTARUNE
 
 В режиме **Авто** плеер использует DXGI на Windows 10 и WGC на Windows 11. DXGI захватывает весь монитор а WGC только роблокс, на виндовс 10 WGC работает с желтой рамкой , поэтому по умолчанию стоит DXGI. Если WGC не удаётся запустить, плеер может перейти на DXGI. Windows 11 может спросить разрешение скрыть рамку. При отказе захват продолжит работать с рамкой.
 
-DXGI получает изображение монитора, на котором открыт Roblox. Для распознавания плеер считывает небольшие участки в пределах игры. Если Windows поддерживает исключение окон из захвата, плеер просит её скрыть **Диагностику**. Поэтому панель иногда не видна и на видеозаписях. Если исключить её не удалось, сдвинь панель за пределы игры.
+DXGI получает изображение монитора, на котором открыт Roblox. Для распознавания плеер считывает небольшие участки в пределах игры. Если **Tools** перекрывает игру, сдвинь окно в сторону или выбери захват **Только Roblox (WGC)**. На поддерживаемых системах можно включить **Скрыть диагностику из захвата (DXGI)**. Из-за этого запись рабочего стола может не запуститься. Чтобы сбросить эту настройку, закрой и снова открой **Tools**.
 
-Чтобы следить за распознаванием во время боя, включи **Поверх окон** и нажми **Мини**. **Опрос/с** показывает, сколько раз плеер запросил кадр. **P95** показывает время, за которое успели завершиться 95% проверок. Ожидание кадра и запуск звука сюда не входят. Подробнее в [таблице частот](docs/trigger-rates.md)
+Чтобы следить за распознаванием во время боя, включи **Поверх окон** и нажми **Мини**.
 
 ![Окно диагностики с показателями распознавания и настройками хранилища](docs/tools.png)
 
-Настройки, импортированная музыка, кэш OGG и журнал ошибок хранятся в `%LOCALAPPDATA%\DeltaruneMusic`. По локальному журналу Roblox плеер узнаёт, когда ты выходишь из игры. Кадры и отчёты он никуда не отправляет. Если собираешься поделиться отчётом, сначала проверь, какие имена файлов и названия профилей в нём видны.
+Настройки, импортированная музыка, кэш OGG, превью треков и журнал ошибок хранятся в `%LOCALAPPDATA%\DeltaruneMusic`. По локальному журналу Roblox плеер узнаёт, когда ты выходишь из игры. Кадры и отчёты он никуда не отправляет. Если собираешься поделиться отчётом, сначала проверь, какие имена файлов и названия профилей в нём видны.
 
 Чтобы музыка быстрее начиналась, плеер сохраняет в кэш первые восемь секунд назначенных OGG. Когда кэш превышает 256 МиБ, плеер удаляет самые старые записи из тех, которыми ты уже не пользуешься. Кэш назначенных треков остаётся. В одном конфиге может быть до 4 ГиБ распакованной музыки и до 32 МиБ настроек. Перед импортом проверь, хватит ли места для распаковки.
 
-Чтобы проверить обновления вручную, открой **Диагностика → Обновления → Проверить сейчас**. Там же можно отключить проверку при запуске. 
+Чтобы проверить обновления вручную, открой **Tools → Обновления → Проверить сейчас**. Там же можно отключить проверку при запуске. 
 </details>
 
 ### Что видит плеер?
@@ -196,21 +185,6 @@ Get-FileHash .\DeltaruneMusic-v1.0-standalone.zip -Algorithm SHA256
 gh attestation verify .\DeltaruneMusic-v1.0-standalone.zip `
   --repo Qvazar127/DeltaruneMusic `
   --signer-workflow Qvazar127/DeltaruneMusic/.github/workflows/release.yml
-```
-
-</details>
-
-<details>
-<summary>Сборка из исходников</summary>
-
-Установи .NET 8 SDK для Windows. Открой PowerShell в папке с `DeltaruneMusic.csproj` и выполни одну из команд. При первой сборке понадобится доступ к NuGet.
-
-```powershell
-# Компактная версия
-dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained false -o artifacts/compact
-
-# Автономная версия
-dotnet publish DeltaruneMusic.csproj -c Release -r win-x64 --self-contained true -o artifacts/standalone
 ```
 
 </details>
