@@ -13,7 +13,7 @@ public partial class MainWindow
             "rail", "wave", "unplayed", "meter", "scroll", "divider" };
         foreach (string name in new[] { "panel", "input", "wordlogo", "musiclogo", "music", "folder", "tools", "search", "capture", "play", "pause",
             "check", "arrow", "down", "thumb", "save", "close", "minimize", "heart",
-            "speaker", "activate", "stop", "gold-normal", "gold-hover", "gold-pressed",
+            "speaker", "stop", "gold-normal", "gold-hover", "gold-pressed",
             "slate-normal", "slate-hover", "slate-pressed" }.Concat(fills))
         {
             bool panel = name.Contains('-') || name is "panel" or "input";

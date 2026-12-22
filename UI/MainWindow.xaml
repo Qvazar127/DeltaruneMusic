@@ -266,7 +266,12 @@
                     <Button Grid.Column="1" x:Name="CancelConfig" Visibility="Collapsed" Click="CancelTransfer" Height="48"/>
                     <Button Grid.Column="1" Name="RunButton" AutomationProperties.Name="{Binding Text,ElementName=RunTitle}" Click="OnAutoplayClick" Height="48" Padding="0">
                         <DockPanel Width="{Binding ActualWidth,ElementName=RunButton}" Margin="0" LastChildFill="True">
-                            <Image x:Name="RunSprite" Margin="18,0,10,0" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor"/>
+                            <Grid Margin="16,0,8,0" Width="20" Height="20" RenderOptions.BitmapScalingMode="NearestNeighbor">
+                                <Path x:Name="RunPlayIcon" Width="16" Height="16" Fill="{DynamicResource Accent}"
+                                      RenderOptions.EdgeMode="Aliased" SnapsToDevicePixels="True"
+                                      Data="M1,0 H3 V2 H7 V4 H11 V6 H15 V10 H11 V12 H7 V14 H3 V16 H1 Z"/>
+                                <Image x:Name="RunStopIcon" Source="{DynamicResource png-stop}" Width="16" Height="16" Visibility="Collapsed"/>
+                            </Grid>
                             <Border DockPanel.Dock="Right" Margin="6,0,21,0" BorderThickness="1" BorderBrush="{DynamicResource Line}" CornerRadius="3" Padding="8,2" VerticalAlignment="Center" Background="{DynamicResource png-canvas}">
                                 <TextBlock Text="{Binding Content,ElementName=AutoplayShortcut}" FontFamily="{StaticResource Pixel}" FontSize="16" MaxWidth="100" TextTrimming="CharacterEllipsis"/>
                             </Border>

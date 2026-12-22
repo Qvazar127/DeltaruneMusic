@@ -23,7 +23,7 @@ internal static partial class Program
         using var resources = new System.Resources.ResourceReader(resourceStream);
         var sprites = resources.Cast<System.Collections.DictionaryEntry>()
             .Select(item => (string)item.Key).Where(key => key.StartsWith("textures/")).ToArray();
-        Check(sprites.Length == 40, "embedded texture set");
+        Check(sprites.Length == 39 && sprites.Contains("textures/play.png") && sprites.Contains("textures/stop.png"), "embedded texture set");
         foreach (string name in sprites)
         {
             var uri = new Uri("/DeltaruneMusic;component/" + name, UriKind.Relative);
