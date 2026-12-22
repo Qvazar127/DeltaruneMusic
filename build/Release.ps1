@@ -14,9 +14,7 @@ $output = Join-Path $root 'release'
 if (Test-Path $output) { throw "Use a clean build directory. Already exists: $output" }
 $null = New-Item -ItemType Directory -Path $output
 $licenses = 'LICENSE','NAudio-LICENSE.txt','NVorbis-LICENSE.txt'
-$requiredFiles = @('DeltaruneMusic.exe','DeltaruneMusic.dll','README.md','OFL.txt') + $licenses
-$readme = Get-Content README.md -Raw -Encoding utf8
-$readme = $readme -replace '(?m)^!\[.*?\]\(docs/.*?\)\r?\n',''
+$requiredFiles = @('DeltaruneMusic.exe','DeltaruneMusic.dll','OFL.txt') + $licenses
 
 $checksums = foreach ($kind in 'compact','standalone') {
     $selfContained = if ($kind -eq 'standalone') { 'true' } else { 'false' }
@@ -28,7 +26,6 @@ $checksums = foreach ($kind in 'compact','standalone') {
     if ($product -cne $Version) { throw "Unexpected product version: $product" }
     if ((Test-Path "$folder/coreclr.dll") -ne ($kind -eq 'standalone')) { throw 'Runtime mismatch' }
 
-    Set-Content "$folder/README.md" $readme -Encoding utf8
     Copy-Item $licenses -Destination $folder
     $name = "DeltaruneMusic-v$Version-$kind.zip"
     $path = Join-Path $output $name
@@ -38,7 +35,7 @@ $checksums = foreach ($kind in 'compact','standalone') {
         foreach ($file in $requiredFiles) {
             if (!$zip.GetEntry($file) -or !$zip.GetEntry($file).Length) { throw "Missing $file" }
         }
-        if ($zip.Entries.FullName -match '\.(pdb|mp3|ogg|wav|deltacfg)$|^sans\.json$') { throw 'Unexpected release files' }
+        if ($zip.Entries.FullName -match '(^|/)(Textures/|README\.)|\.(pdb|mp3|ogg|wav|deltacfg)$|^sans\.json$') { throw 'Unexpected release files' }
     } finally { $zip.Dispose() }
     (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant() + "  $name"
 }

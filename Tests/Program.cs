@@ -19,6 +19,22 @@ internal static partial class Program
     {
         _ = new System.Windows.Application();
         Replay.Run();
+        using var resourceStream = typeof(MainWindow).Assembly.GetManifestResourceStream("DeltaruneMusic.g.resources")!;
+        using var resources = new System.Resources.ResourceReader(resourceStream);
+        var sprites = resources.Cast<System.Collections.DictionaryEntry>()
+            .Select(item => (string)item.Key).Where(key => key.StartsWith("textures/")).ToArray();
+        Check(sprites.Length == 40, "embedded texture set");
+        foreach (string name in sprites)
+        {
+            var uri = new Uri("/DeltaruneMusic;component/" + name, UriKind.Relative);
+            using var embedded = System.Windows.Application.GetResourceStream(uri).Stream;
+            var image = new System.Windows.Media.Imaging.PngBitmapDecoder(embedded,
+                System.Windows.Media.Imaging.BitmapCreateOptions.None,
+                System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames[0];
+            Check(image.PixelWidth > 0 && image.PixelHeight > 0, name);
+            if (name == "textures/heart.png")
+                Check(image.PixelWidth == 21 && image.PixelHeight == 22, "new heart");
+        }
         TestStyles();
         TestFrames();
         TestRush();

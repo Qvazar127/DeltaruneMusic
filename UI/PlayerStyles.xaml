@@ -6,7 +6,7 @@
         <Setter Property="FontFamily" Value="{StaticResource Pixel}"/>
         <Setter Property="FontSize" Value="16"/>
         <Setter Property="MaxWidth" Value="540"/>
-        <Setter Property="Background" Value="{DynamicResource Field}"/>
+        <Setter Property="Background" Value="{DynamicResource png-field}"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
     </Style>
@@ -40,7 +40,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ListBoxItem">
-                    <Border x:Name="SampleRow" Background="Transparent" CornerRadius="5"
+                    <Border x:Name="SampleRow" Background="Transparent" CornerRadius="1"
                             BorderThickness="1" Padding="{TemplateBinding Padding}">
                         <ContentPresenter/>
                     </Border>
@@ -49,7 +49,7 @@
                             <Setter TargetName="SampleRow" Property="Background" Value="{DynamicResource Panel}"/>
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="SampleRow" Property="Background" Value="{DynamicResource Highlight}"/>
+                            <Setter TargetName="SampleRow" Property="Background" Value="{DynamicResource png-highlight}"/>
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="SampleRow" Property="BorderBrush" Value="{DynamicResource Accent}"/>
@@ -59,38 +59,44 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <ControlTemplate TargetType="Button" x:Key="GoldButtonSkin">
+        <Grid Background="Transparent" SnapsToDevicePixels="True">
+            <local:TextureBorder x:Name="Tiles" Tiles="{DynamicResource png-gold-normal}" RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False"/>
+            <ContentPresenter RecognizesAccessKey="True" x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tiles" Property="Tiles" Value="{DynamicResource png-gold-hover}"/></Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Tiles" Property="Tiles" Value="{DynamicResource png-gold-pressed}"/>
+                <Setter TargetName="Label" Property="RenderTransform"><Setter.Value><TranslateTransform Y="2"/></Setter.Value></Setter>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+    <ControlTemplate TargetType="Button" x:Key="SlateButtonSkin">
+        <Grid Background="Transparent" SnapsToDevicePixels="True">
+            <local:TextureBorder x:Name="Tiles" Tiles="{DynamicResource png-slate-normal}" RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False"/>
+            <ContentPresenter RecognizesAccessKey="True" x:Name="Label" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+        </Grid>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tiles" Property="Tiles" Value="{DynamicResource png-slate-hover}"/></Trigger>
+            <Trigger Property="IsPressed" Value="True">
+                <Setter TargetName="Tiles" Property="Tiles" Value="{DynamicResource png-slate-pressed}"/>
+                <Setter TargetName="Label" Property="RenderTransform"><Setter.Value><TranslateTransform Y="2"/></Setter.Value></Setter>
+            </Trigger>
+            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
     <Style TargetType="Button">
         <Setter Property="Padding" Value="12,6"/>
         <Setter Property="MinHeight" Value="36"/>
-        <Setter Property="Background" Value="{DynamicResource Field}"/>
+        <Setter Property="Background" Value="{DynamicResource png-field}"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="FontWeight" Value="Normal"/>
         <Setter Property="FontSize" Value="16"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
-                            CornerRadius="5" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          RecognizesAccessKey="True"/>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter TargetName="ButtonSurface" Property="Opacity" Value=".44"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+        <Setter Property="Template" Value="{StaticResource SlateButtonSkin}"/>
     </Style>
     <Style TargetType="ComboBoxItem">
         <Setter Property="Padding" Value="10,7"/>
@@ -100,12 +106,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
                     <Border x:Name="Choice" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}"
-                            CornerRadius="5">
+                            CornerRadius="1">
                         <ContentPresenter/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource Highlight}"/>
+                            <Setter TargetName="Choice" Property="Background" Value="{DynamicResource png-highlight}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -123,10 +129,9 @@
                                       IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
-                                    <Border x:Name="Box" Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}"
-                                            BorderThickness="1" CornerRadius="5">
-                                        <Path Data="M 0 0 L 4 4 L 8 0" Stroke="{DynamicResource Muted}" StrokeThickness="1.5"
-                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0"/>
+                                    <Border x:Name="Box" Background="{DynamicResource png-field}" BorderBrush="{DynamicResource Line}"
+                                            BorderThickness="1" CornerRadius="1">
+                                        <Image Source="{DynamicResource png-down}" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,10,0"/>
                                     </Border>
                                     <ControlTemplate.Triggers>
                                         <Trigger Property="IsMouseOver" Value="True">
@@ -142,7 +147,7 @@
                         <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" PopupAnimation="Fade"
                                Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}">
                             <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}"
-                                    BorderThickness="1" CornerRadius="5" Padding="4" Margin="0,3,0,0"
+                                    BorderThickness="1" CornerRadius="1" Padding="4" Margin="0,3,0,0"
                                     MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}">
                                 <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}">
                                     <ItemsPresenter/>
@@ -160,7 +165,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ScrollBar">
                     <Grid Margin="4,3,1,3" Width="4" HorizontalAlignment="Right">
-                        <Border Background="{DynamicResource Field}" CornerRadius="3"/>
+                        <Border Background="{DynamicResource png-field}" CornerRadius="1"/>
                         <Track x:Name="PART_Track" IsDirectionReversed="True"
                                Orientation="{TemplateBinding Orientation}">
                             <Track.DecreaseRepeatButton>
@@ -181,7 +186,7 @@
                                 <Thumb MinHeight="24">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Border Background="{DynamicResource Muted}" CornerRadius="3" Opacity=".44"/>
+                                            <Border Background="{DynamicResource png-scroll}" CornerRadius="1" Opacity=".44"/>
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -198,15 +203,15 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid>
-                        <Border Height="5" CornerRadius="3" Background="{DynamicResource Line}" VerticalAlignment="Center"/>
+                        <Border Height="5" CornerRadius="1" Background="{DynamicResource png-line}" VerticalAlignment="Center"/>
                         <Track x:Name="PART_Track" Height="18" VerticalAlignment="Center">
                             <Track.DecreaseRepeatButton>
                                 <RepeatButton Command="Slider.DecreaseLarge" Focusable="False">
                                     <RepeatButton.Template>
                                         <ControlTemplate TargetType="RepeatButton">
                                             <Border Background="Transparent" Height="18">
-                                                <Border Height="5" Background="{DynamicResource Accent}"
-                                                        VerticalAlignment="Center" CornerRadius="3"/>
+                                                <Border Height="5" Background="{DynamicResource png-rail}"
+                                                        VerticalAlignment="Center" CornerRadius="1"/>
                                             </Border>
                                         </ControlTemplate>
                                     </RepeatButton.Template>
@@ -225,7 +230,7 @@
                                 <Thumb Width="12" Height="18">
                                     <Thumb.Template>
                                         <ControlTemplate TargetType="Thumb">
-                                            <Rectangle RadiusX="3" RadiusY="3" Fill="{DynamicResource Ink}" Stroke="{DynamicResource Panel}" StrokeThickness="2"/>
+                                            <Image Source="{DynamicResource png-thumb}" Width="12" Height="18" RenderOptions.BitmapScalingMode="NearestNeighbor" />
                                         </ControlTemplate>
                                     </Thumb.Template>
                                 </Thumb>
@@ -236,21 +241,12 @@
             </Setter.Value>
         </Setter>
     </Style>
-    <Geometry x:Key="HeartLogo">M20,10 H26 V11 H20 Z M29,10 H35 V11 H29 Z M20,11 H26 V12 H20 Z M29,11 H35 V12 H29 Z M20,12 H26 V13 H20 Z M29,12 H35 V13 H29 Z M17,13 H38 V14 H17 Z M17,14 H38 V15 H17 Z M17,15 H38 V16 H17 Z M17,16 H38 V17 H17 Z M17,17 H38 V18 H17 Z M17,18 H38 V19 H17 Z M17,19 H38 V20 H17 Z M17,20 H38 V21 H17 Z M17,21 H38 V22 H17 Z M20,22 H35 V23 H20 Z M20,23 H35 V24 H20 Z M20,24 H35 V25 H20 Z M23,25 H32 V26 H23 Z M23,26 H32 V27 H23 Z M23,27 H32 V28 H23 Z M26,28 H29 V29 H26 Z M26,29 H29 V30 H26 Z M26,30 H29 V31 H26 Z </Geometry>
-    <Geometry x:Key="WordLogo">M47,13 H53 V14 H47 Z M59,13 H67 V14 H59 Z M69,13 H71 V14 H69 Z M76,13 H86 V14 H76 Z M89,13 H95 V14 H89 Z M99,13 H107 V14 H99 Z M111,13 H113 V14 H111 Z M119,13 H121 V14 H119 Z M123,13 H125 V14 H123 Z M131,13 H133 V14 H131 Z M135,13 H143 V14 H135 Z M47,14 H53 V15 H47 Z M59,14 H67 V15 H59 Z M69,14 H71 V15 H69 Z M76,14 H86 V15 H76 Z M89,14 H95 V15 H89 Z M99,14 H107 V15 H99 Z M111,14 H113 V15 H111 Z M119,14 H121 V15 H119 Z M123,14 H125 V15 H123 Z M131,14 H133 V15 H131 Z M135,14 H143 V15 H135 Z M47,15 H49 V16 H47 Z M53,15 H55 V16 H53 Z M59,15 H61 V16 H59 Z M69,15 H71 V16 H69 Z M80,15 H82 V16 H80 Z M87,15 H89 V16 H87 Z M95,15 H97 V16 H95 Z M99,15 H101 V16 H99 Z M107,15 H109 V16 H107 Z M111,15 H113 V16 H111 Z M119,15 H121 V16 H119 Z M123,15 H125 V16 H123 Z M131,15 H133 V16 H131 Z M135,15 H137 V16 H135 Z M47,16 H49 V17 H47 Z M53,16 H55 V17 H53 Z M59,16 H61 V17 H59 Z M69,16 H71 V17 H69 Z M80,16 H82 V17 H80 Z M87,16 H89 V17 H87 Z M95,16 H97 V17 H95 Z M99,16 H101 V17 H99 Z M107,16 H109 V17 H107 Z M111,16 H113 V17 H111 Z M119,16 H121 V17 H119 Z M123,16 H125 V17 H123 Z M131,16 H133 V17 H131 Z M135,16 H137 V17 H135 Z M47,17 H49 V18 H47 Z M55,17 H57 V18 H55 Z M59,17 H61 V18 H59 Z M69,17 H71 V18 H69 Z M80,17 H82 V18 H80 Z M87,17 H89 V18 H87 Z M95,17 H97 V18 H95 Z M99,17 H101 V18 H99 Z M107,17 H109 V18 H107 Z M111,17 H113 V18 H111 Z M119,17 H121 V18 H119 Z M123,17 H127 V18 H123 Z M131,17 H133 V18 H131 Z M135,17 H137 V18 H135 Z M47,18 H49 V19 H47 Z M55,18 H57 V19 H55 Z M59,18 H61 V19 H59 Z M69,18 H71 V19 H69 Z M80,18 H82 V19 H80 Z M87,18 H89 V19 H87 Z M95,18 H97 V19 H95 Z M99,18 H101 V19 H99 Z M107,18 H109 V19 H107 Z M111,18 H113 V19 H111 Z M119,18 H121 V19 H119 Z M123,18 H127 V19 H123 Z M131,18 H133 V19 H131 Z M135,18 H137 V19 H135 Z M47,19 H49 V20 H47 Z M55,19 H57 V20 H55 Z M59,19 H66 V20 H59 Z M69,19 H71 V20 H69 Z M80,19 H82 V20 H80 Z M87,19 H97 V20 H87 Z M99,19 H107 V20 H99 Z M111,19 H113 V20 H111 Z M119,19 H121 V20 H119 Z M123,19 H125 V20 H123 Z M127,19 H129 V20 H127 Z M131,19 H133 V20 H131 Z M135,19 H142 V20 H135 Z M47,20 H49 V21 H47 Z M55,20 H57 V21 H55 Z M59,20 H66 V21 H59 Z M69,20 H71 V21 H69 Z M80,20 H82 V21 H80 Z M87,20 H97 V21 H87 Z M99,20 H107 V21 H99 Z M111,20 H113 V21 H111 Z M119,20 H121 V21 H119 Z M123,20 H125 V21 H123 Z M127,20 H129 V21 H127 Z M131,20 H133 V21 H131 Z M135,20 H142 V21 H135 Z M47,21 H49 V22 H47 Z M55,21 H57 V22 H55 Z M59,21 H61 V22 H59 Z M69,21 H71 V22 H69 Z M80,21 H82 V22 H80 Z M87,21 H89 V22 H87 Z M95,21 H97 V22 H95 Z M99,21 H101 V22 H99 Z M103,21 H105 V22 H103 Z M111,21 H113 V22 H111 Z M119,21 H121 V22 H119 Z M123,21 H125 V22 H123 Z M129,21 H133 V22 H129 Z M135,21 H137 V22 H135 Z M47,22 H49 V23 H47 Z M55,22 H57 V23 H55 Z M59,22 H61 V23 H59 Z M69,22 H71 V23 H69 Z M80,22 H82 V23 H80 Z M87,22 H89 V23 H87 Z M95,22 H97 V23 H95 Z M99,22 H101 V23 H99 Z M103,22 H105 V23 H103 Z M111,22 H113 V23 H111 Z M119,22 H121 V23 H119 Z M123,22 H125 V23 H123 Z M129,22 H133 V23 H129 Z M135,22 H137 V23 H135 Z M47,23 H49 V24 H47 Z M53,23 H55 V24 H53 Z M59,23 H61 V24 H59 Z M69,23 H71 V24 H69 Z M80,23 H82 V24 H80 Z M87,23 H89 V24 H87 Z M95,23 H97 V24 H95 Z M99,23 H101 V24 H99 Z M105,23 H107 V24 H105 Z M111,23 H113 V24 H111 Z M119,23 H121 V24 H119 Z M123,23 H125 V24 H123 Z M131,23 H133 V24 H131 Z M135,23 H137 V24 H135 Z M47,24 H49 V25 H47 Z M53,24 H55 V25 H53 Z M59,24 H61 V25 H59 Z M69,24 H71 V25 H69 Z M80,24 H82 V25 H80 Z M87,24 H89 V25 H87 Z M95,24 H97 V25 H95 Z M99,24 H101 V25 H99 Z M105,24 H107 V25 H105 Z M111,24 H113 V25 H111 Z M119,24 H121 V25 H119 Z M123,24 H125 V25 H123 Z M131,24 H133 V25 H131 Z M135,24 H137 V25 H135 Z M47,25 H53 V26 H47 Z M59,25 H67 V26 H59 Z M69,25 H77 V26 H69 Z M80,25 H82 V26 H80 Z M87,25 H89 V26 H87 Z M95,25 H97 V26 H95 Z M99,25 H101 V26 H99 Z M107,25 H109 V26 H107 Z M113,25 H119 V26 H113 Z M123,25 H125 V26 H123 Z M131,25 H133 V26 H131 Z M135,25 H143 V26 H135 Z M47,26 H53 V27 H47 Z M59,26 H67 V27 H59 Z M69,26 H77 V27 H69 Z M80,26 H82 V27 H80 Z M87,26 H89 V27 H87 Z M95,26 H97 V27 H95 Z M99,26 H101 V27 H99 Z M107,26 H109 V27 H107 Z M113,26 H119 V27 H113 Z M123,26 H125 V27 H123 Z M131,26 H133 V27 H131 Z M135,26 H143 V27 H135 Z </Geometry>
-    <Geometry x:Key="MusicLogo">
-        M0 0H3V3H6V6H3V21H0Z M6 6H9V12H6Z M12 0H15V21H12V6H9V3H12Z
-        M17 0H20V18H17Z M20 18H29V21H20Z M29 0H32V18H29Z
-        M37 0H46V3H37Z M46 3H49V6H46Z M34 3H37V9H34Z M37 9H46V12H37Z M46 12H49V18H46Z M34 15H37V18H34Z M37 18H46V21H37Z
-        M51 0H60V3H57V18H60V21H51V18H54V3H51Z
-        M65 0H74V3H65Z M74 3H77V6H74Z M62 3H65V18H62Z M65 18H74V21H65Z M74 15H77V18H74Z
-    </Geometry>
     <Style TargetType="TextBox">
-        <Setter Property="Padding" Value="10,7"/><Setter Property="Background" Value="{DynamicResource Field}"/>
+        <Setter Property="Padding" Value="10,7"/><Setter Property="Background" Value="{DynamicResource png-field}"/>
         <Setter Property="Foreground" Value="{DynamicResource Ink}"/><Setter Property="CaretBrush" Value="{DynamicResource Accent}"/>
         <Setter Property="SelectionBrush" Value="#997541"/><Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
-            <Border Name="Input" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" CornerRadius="4" BorderThickness="{TemplateBinding BorderThickness}">
+            <Border Name="Input" BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" CornerRadius="1" BorderThickness="{TemplateBinding BorderThickness}">
                 <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Input" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger></ControlTemplate.Triggers>
@@ -261,8 +257,8 @@
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
             <DockPanel Background="Transparent">
-                <Border x:Name="Tick" Width="16" Height="16" Margin="0,0,9,0" BorderBrush="{DynamicResource Muted}" BorderThickness="1" CornerRadius="2" Background="{DynamicResource Canvas}">
-                    <Path x:Name="Check" Visibility="Hidden" Data="M0 4 L4 8 11 0" Stroke="{DynamicResource AccentInk}" StrokeThickness="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Border x:Name="Tick" Width="16" Height="16" Margin="0,0,9,0" BorderBrush="{DynamicResource Muted}" BorderThickness="1" CornerRadius="1" Background="{DynamicResource png-canvas}">
+                    <Image Source="{DynamicResource png-check}" Width="14" Height="14" RenderOptions.BitmapScalingMode="NearestNeighbor" x:Name="Check" Visibility="Hidden"/>
                 </Border>
                 <ContentPresenter VerticalAlignment="Center"/>
             </DockPanel>
@@ -275,6 +271,29 @@
     </Style>
     <Style TargetType="ListBoxItem" BasedOn="{StaticResource SampleItem}"/>
     <Style x:Key="Flat" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ButtonSurface" Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"
+                            CornerRadius="1" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          RecognizesAccessKey="True"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="ButtonSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="ButtonSurface" Property="Opacity" Value=".44"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
         <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/>
         <Setter Property="Padding" Value="10,4"/><Setter Property="MinHeight" Value="30"/>
     </Style>
@@ -296,12 +315,12 @@
         <Setter Property="Margin" Value="0,2"/><Setter Property="MinHeight" Value="40"/>
         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
             <Grid Background="Transparent">
-                <Border Name="Item" CornerRadius="5" Background="Transparent" Padding="30,3,9,3"><ContentPresenter VerticalAlignment="Center"/></Border>
+                <Border Name="Item" CornerRadius="1" Background="Transparent" Padding="30,3,9,3"><ContentPresenter VerticalAlignment="Center"/></Border>
                 <Border Name="Stripe" HorizontalAlignment="Left" Width="3" Margin="0,5" Background="Transparent"/>
             </Grid>
             <ControlTemplate.Triggers>
-                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Field}"/></Trigger>
-                <Trigger Property="Tag" Value="active"><Setter TargetName="Item" Property="Background" Value="{DynamicResource Highlight}"/><Setter TargetName="Stripe" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
+                <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Item" Property="Background" Value="{DynamicResource png-field}"/></Trigger>
+                <Trigger Property="Tag" Value="active"><Setter TargetName="Item" Property="Background" Value="{DynamicResource png-highlight}"/><Setter TargetName="Stripe" Property="Background" Value="{DynamicResource Accent}"/><Setter Property="Foreground" Value="{DynamicResource Accent}"/></Trigger>
             </ControlTemplate.Triggers>
         </ControlTemplate></Setter.Value></Setter>
     </Style>
@@ -312,7 +331,7 @@
                 <ToggleButton IsChecked="{Binding IsExpanded,RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" Cursor="Hand" Foreground="{TemplateBinding Foreground}" FontSize="{TemplateBinding FontSize}" Content="{TemplateBinding Header}">
                     <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
                         <DockPanel Background="Transparent" MinHeight="30">
-                            <Path Name="Arrow" Data="M0 0 L5 5 0 10" Margin="5,0,14,0" RenderTransformOrigin=".5,.5" StrokeThickness="1.6" Stroke="{TemplateBinding Foreground}" VerticalAlignment="Center"/>
+                            <Image Source="{DynamicResource png-arrow}" Width="16" Height="16" RenderOptions.BitmapScalingMode="NearestNeighbor" Name="Arrow" Margin="2,0,10,0" RenderTransformOrigin=".5,.5" VerticalAlignment="Center"/>
                             <ContentPresenter VerticalAlignment="Center"/>
                         </DockPanel>
                         <ControlTemplate.Triggers>

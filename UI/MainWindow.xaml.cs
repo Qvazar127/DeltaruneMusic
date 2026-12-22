@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         playback.Status += ShowState;
         Loaded += StartServices;
         InitializeComponent();
+        LoadTextures();
         AlignPixels(this);
         try
         {
@@ -437,6 +438,7 @@ public partial class MainWindow : Window
         TrackLabel.ToolTip = path;
         RemoveTrackButton.IsEnabled = assigned;
         PickMusic.Content = assigned ? L("Сменить трек","Change track") : T("PickTrack");
+        RunSprite.SetResourceReference(System.Windows.Controls.Image.SourceProperty, running ? "png-stop" : "png-activate");
         RunTitle.Text = running ? L("Выключить","Disable") : L("Включить","Enable");
         PreviewButton.IsEnabled = hasTrack && !running;
         bool showPause = preview && !CurrentTrack.Paused;

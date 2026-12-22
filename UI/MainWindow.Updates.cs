@@ -68,7 +68,7 @@ public partial class MainWindow
         var later = new Button { Content = L("Позже", "Later"), MinWidth = 90 };
         var open = new Button { Content = L("Открыть на GitHub", "View on GitHub"),
             Margin = new Thickness(8, 0, 0, 0), Background = ColorOf("Accent"),
-            Foreground = ColorOf("AccentInk"), Padding = new Thickness(16, 8, 16, 8) };
+            Template = (ControlTemplate)FindResource("GoldButtonSkin"), Foreground = ColorOf("AccentInk"), Padding = new Thickness(16, 8, 16, 8) };
         actions.Children.Add(later);
         actions.Children.Add(open);
         later.Click += (_, _) => dialog.Close();

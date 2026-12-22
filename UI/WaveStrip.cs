@@ -18,8 +18,8 @@ public sealed class WaveStrip : FrameworkElement
     {
         double w = ActualWidth, h = ActualHeight;
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(0,0,w,h));
-        var gold = (Brush)FindResource("Accent");
-        var dim = (Brush)FindResource(Peaks.Length == 0 ? "Line" : "WaveMuted");
+        var gold = (Brush)FindResource("png-wave");
+        var dim = (Brush)FindResource(Peaks.Length == 0 ? "Line" : "png-unplayed");
         int count = Math.Max(1,(int)(w / 5));
         for (int i = 0; i < count; i++)
         {

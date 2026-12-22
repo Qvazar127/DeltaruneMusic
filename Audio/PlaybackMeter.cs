@@ -136,7 +136,7 @@ public sealed class PlaybackMeter : FrameworkElement
 
     protected override void OnRender(DrawingContext dc)
     {
-        var brush = (Brush)FindResource("Accent");
+        var brush = (Brush)FindResource("png-meter");
         for (int i = 0; i < heights.Length; i++)
             dc.DrawRectangle(brush, null, new Rect(i * 5, (30 - heights[i]) / 2, 3, heights[i]));
     }

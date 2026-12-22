@@ -138,6 +138,7 @@ internal sealed class CustomBossEditor : Window
         var save = Action("SaveBoss");
         save.IsDefault = true;
         save.Background = (Brush)owner.FindResource("Accent");
+        save.Template = (ControlTemplate)owner.FindResource("GoldButtonSkin");
         save.Foreground = (Brush)owner.FindResource("AccentInk");
         save.Click += (_, _) =>
         {

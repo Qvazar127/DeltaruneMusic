@@ -15,6 +15,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Resource Include="Tiny5.ttf" />
+    <Resource Include="Textures/*.png" />
     <Resource Include="Undertale-Battle-Font.ttf" />
     <None Update="OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Always" />
     <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
